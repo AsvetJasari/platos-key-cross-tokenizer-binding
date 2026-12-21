@@ -120,14 +120,13 @@ Replace `--fit-method platos_key_drop_pc1` with `--fit-method ridge` or `--fit-m
 
 ---
 
-## Architectural Takeaway: Domain-Driven Design (DDD) & Data Dictionary
+## Architectural Takeaway: Domain-Driven Design (DDD), Data Dictionary & Near-Orthogonal Anchors
 
 The sharp contrast between calibrated binding (`62.5–75.0 %`, counterfactual swap `67.0–76.5 %`) and zero-shot unseen identifiers (`4.0–8.0 %`) points to a concrete systems-engineering hypothesis borrowed from **Domain-Driven Design (DDD)**:
 
-- **Unbounded natural language** forms an open subword event space where cross-tokenizer linear/orthogonal maps break down on unseen surface forms.
-- **Structured domains** (numbers, physical scalars, mathematics, formal types) become solvable across incompatible tokenizers when the language is explicitly specified by separating **Value Objects** (exact numeric/operator tokens on Channel A) from a finite, shared **Data Dictionary / Ubiquitous Language** (calibrated domain identifiers projected via `PlatosKey` / `Drop-PC1` on Channel B).
-
-In this view, linear hidden-state transfer is not a universal free-text translator, but a fast, gradient-free **bounded-context interface** whose accuracy jumps precisely when the vocabulary is formally bounded and calibrated.
+- **Unbounded natural language** forms an open subword event space where ambiguous surface forms collide (`subspace overlap = 1.0` for raw homonyms) and cross-tokenizer linear/orthogonal maps break down on unseen identifiers.
+- **Disambiguated DDD identifiers as a coordinate frame:** Replacing ambiguous raw words with unambiguous **Data Dictionary / Ubiquitous Language** identifiers across distinct bounded contexts (`signal`, `textile`, `politics`) drops measured subspace overlap to **`0.023–0.040`** (`Qwen3-1.7B`, `--suite h17_ddd`), yielding a **near-orthogonal anchor basis** in the high-dimensional latent (Hilbert) representation space on which `PlatosKey` fits the rigid rotation $R = UV^T$.
+- **Two-channel separation:** Pairing these calibrated domain-identifier anchors (Channel B) with exact typed **Value Objects** (numbers/operators on Channel A) turns linear hidden-state transfer into a fast, gradient-free **bounded-context interface** rather than an open-vocabulary free-text translator.
 
 ---
 
