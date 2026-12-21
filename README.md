@@ -57,7 +57,7 @@ The labels `H31b`–`H38` are sequential falsification hypothesis IDs retained v
 
 ## Main Results (`N = 200`, `seed = 42`, `SentencePiece L16 → BPE L1`)
 
-All models run in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdpa"`, `torch.inference_mode()`); all SVD/Procrustes fits run in `float64` on `3,488` identifier/word-end anchors. Raw JSON outputs are stored in [`results/`](results/).
+All models run in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdpa"`, `torch.no_grad()`); all SVD/Procrustes fits run in `float64` on `3,488` identifier/word-end anchors. Raw JSON outputs are stored in [`results/`](results/).
 
 | Source → Target (`L16 → L1`) | Map Method | `val_cCos` | Calibrated Acc (`H34`) | Null Control | Counterfactual Swap | Zero-Shot Unseen (`H35`, `0 %` overlap) | Unseen Null |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |

@@ -1,7 +1,9 @@
 torch>=2.4.0
-transformers>=4.45.0
+transformers>=4.56.0
 numpy>=1.26.0
 accelerate>=0.34.0
 safetensors>=0.4.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
 # Optional (only needed when passing --plot-out):
 # matplotlib>=3.8.0

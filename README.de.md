@@ -52,7 +52,7 @@ Die Kennungen `H31b`–`H38` sind fortlaufende Falsifikations-Hypothesen aus dem
 
 ## Hauptergebnisse (`N = 200`, `seed = 42`, `SentencePiece L16 → BPE L1`)
 
-Alle Modelle liefen in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdpa"`, `torch.inference_mode()`); alle SVD-/Procrustes-Fits liefen in `float64` auf `3.488` Bezeichner-/Wort-End-Ankern. Sämtliche Roh-JSONs liegen in [`results/`](results/).
+Alle Modelle liefen in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdpa"`, `torch.no_grad()`); alle SVD-/Procrustes-Fits liefen in `float64` auf `3.488` Bezeichner-/Wort-End-Ankern. Sämtliche Roh-JSONs liegen in [`results/`](results/).
 
 | Quelle → Ziel (`L16 → L1`) | Methode | `val_cCos` | Kalibriert (`H34`) | Null-Kontrolle | Counterfactual-Swap | Zero-Shot Unseen (`H35`, `0 %`) | Unseen Null |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
