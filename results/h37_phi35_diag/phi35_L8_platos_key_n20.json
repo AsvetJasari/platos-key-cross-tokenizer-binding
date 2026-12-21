@@ -1,0 +1,50 @@
+{
+  "src": "microsoft/Phi-3.5-mini-instruct",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "h24_hidden_bridge": {
+    "L_src": 8,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "fit_method": "platos_key",
+    "h33_last_token_pool": false,
+    "n_tasks": 20,
+    "seed": 42,
+    "h34_null_control": false,
+    "h35_unseen_vars": false,
+    "fit_cos": 0.1316,
+    "val_centered_cos": 0.1329,
+    "level4_barrier": {
+      "ok": 0,
+      "total": 20,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.1611
+      ],
+      "by_domain": {
+        "technik": [
+          0,
+          7
+        ],
+        "mode": [
+          0,
+          7
+        ],
+        "politik": [
+          0,
+          6
+        ]
+      },
+      "by_distractor_regime": {
+        "fixed": [
+          0,
+          20
+        ]
+      }
+    }
+  },
+  "elapsed_s": 119.9
+}

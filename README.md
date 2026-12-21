@@ -1,0 +1,123 @@
+# Plato's Key Beyond Factual Recall: Cross-Tokenizer Variable Binding, Rank-1 Outlier Deflation, and the Zero-Shot Boundary
+
+<p align="center">
+  <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer Variable Binding and Phi-3.5 Rank-1 Outlier Spike (H31b-H38)" />
+</p>
+
+Independent empirical follow-up to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+
+Starting from an initial question on applying closed-form hidden-state transfer *beyond single-entity factual recall* to structured computation, this repository tests **cross-tokenizer multi-variable binding** (`SentencePiece L16 → BPE L1`) under strict causal counterfactual controls (`N = 200`, `seed = 42`), directly comparing centered Ridge regression against Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
+
+---
+
+## Key Findings
+
+1. **Anisotropy Trap (`H31b` vs. `H34` / `H36`):**
+   An uncentered linear `L16 → L1` bridge yields deceptively high raw cosine similarity (`0.985`), yet collapses to **`5.5–8.0 %`** on 3-variable binding with numeric distractors. Removing the mean offset (mean-centering) and calibrating on word/identifier-end anchors raises causal binding by **`+61` to `+69` percentage points**.
+2. **Rigid Rotation (`PlatosKey` $s_{\text{rms}}$) Outperforms Ridge on Well-Conditioned Geometries (`H36`):**
+   On `Mistral-7B-Instruct-v0.3 (L16) → Qwen3-1.7B (L1)` (`SentencePiece → BPE`), Stanford's unmodified **`PlatosKey`** (`s_rms`, `float64`) achieves **`75.0 %`** (`150/200`) exact binding accuracy, **`1.5 %`** (`3/200`) cyclic-shifted null control, and **`76.5 %`** (`153/200`) causal counterfactual swap accuracy—exceeding centered Ridge (`68.5 %` accuracy, `51.0 %` swap) despite a lower held-out centered cosine (`0.7318` vs. `0.9342`).
+3. **Surgical Rank-1 Outlier Deflation Recovers `Phi-3.5` from `2.0 %` to `62.5 %` (`H37` + `H38`):**
+   Raw `PlatosKey` collapses on `Phi-3.5-mini-instruct → Qwen3-1.7B` (`2.0 %` at `L16`, `0/20` across `L8/L10/L12`, and `0/20` with `PCAProcrustes(rank=256)`). Spectral diagnostics show that `Phi-3.5` concentrates **`99.82–99.94 %`** of centered variance into a **single outlier direction** (`PC1`: $\sigma_1 = 60{,}835.7$ vs. $\sigma_2 = 664.4$, a `91.6×` gap; effective 90%-variance rank `r90 = 1` vs. `Mistral-7B` `r90 = 249`), which overwhelms the global Frobenius scalar $s_{\text{rms}}$ (directly connecting to `OutlierRowsError` in `HazyResearch/platos-key/src/platos_key/maps.py`).
+   Projecting out **only that single dimension** ($X_{\text{defl}} = X_c(I - v_1^T v_1)$) prior to unmodified `PlatosKey` ($s_{\text{rms}}$) restores `Phi-3.5 → Qwen3` from **`2.0 %` to `62.5 %`** (`+60.5 pp`), drops null control to **`1.0 %`**, and lifts counterfactual swap accuracy from **`5.0 %` to `67.0 %`** (`+62.0 pp`, matching centered Ridge at `65.5 %`).
+4. **Method-Invariant Zero-Shot Identifier Boundary (`H35` / `H36b` / `H38b`):**
+   On 9 completely unseen variable names across 3 new domains (`0 %` word and subword overlap with the `3,488` calibration anchors, holding numbers and permutations identical via `seed = 42`), **all** methods and **both** source models drop to **`4.0–8.0 %`**. Linear/orthogonal cross-tokenizer bridges therefore act as a **calibrated domain-vocabulary (data-dictionary) interface**, not a free open-vocabulary translator.
+
+---
+
+## Main Results (`N = 200`, `seed = 42`, `SentencePiece L16 → BPE L1`)
+
+All models run in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdpa"`, `torch.inference_mode()`); all SVD/Procrustes fits run in `float64` on `3,488` identifier/word-end anchors. Raw JSON outputs are stored in [`results/`](results/).
+
+| Source → Target (`L16 → L1`) | Map Method | `val_cCos` | Calibrated Acc (`H34`) | Null Control | Counterfactual Swap | Zero-Shot Unseen (`H35`, `0 %` overlap) | Unseen Null |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Mistral-7B → Qwen3-1.7B`** | Uncentered Ridge (`H31b`) | `0.9843` *(raw)* | `11/200` (`5.5 %`) | – | – | – | – |
+| **`Mistral-7B → Qwen3-1.7B`** | Centered Ridge (`H34`/`H35`) | `0.9342` | `137/200` (`68.5 %`) | `8/200` (`4.0 %`) | `102/200` (`51.0 %`) | `16/200` (`8.0 %`) | `5/200` (`2.5 %`) |
+| **`Mistral-7B → Qwen3-1.7B`** | **`PlatosKey` ($s_{\text{rms}}$)** (`H36`) | `0.7318` | **`150/200` (`75.0 %`)**<br>`[68.6 %, 80.5 %]` | **`3/200` (`1.5 %`)**<br>`[0.5 %, 4.3 %]` | **`153/200` (`76.5 %`)**<br>`[70.2 %, 81.8 %]` | **`12/200` (`6.0 %`)**<br>`[3.5 %, 10.2 %]` | `6/200` (`3.0 %`) |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | Uncentered Ridge (`H31b`) | `0.9851` *(raw)* | `16/200` (`8.0 %`) | – | – | – | – |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | Centered Ridge (`H34`/`H35`) | `0.9288` | **`138/200` (`69.0 %`)** | `1/200` (`0.5 %`) | `131/200` (`65.5 %`) | `15/200` (`7.5 %`) | `7/200` (`3.5 %`) |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | `PlatosKey` ($s_{\text{rms}}$) raw (`H36`) | `0.1988` | `4/200` (`2.0 %`) | `17/200` (`8.5 %`) | `10/200` (`5.0 %`) | `11/200` (`5.5 %`) | `6/200` (`3.0 %`) |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | **`PlatosKey` + `Drop-PC1`** (`H38`) | `0.7718` | **`125/200` (`62.5 %`)**<br>`[55.6 %, 68.9 %]` | **`2/200` (`1.0 %`)**<br>`[0.3 %, 3.6 %]` | **`134/200` (`67.0 %`)**<br>`[60.2 %, 73.1 %]` | **`8/200` (`4.0 %`)**<br>`[2.0 %, 7.7 %]` | `12/200` (`6.0 %`) |
+
+*(Brackets denote 95% Wilson confidence intervals. On `H33` 1-token last-subword pooling with Centered Ridge, a single final token per identifier already carries `56.0 %` on `Phi-3.5 → Qwen3` and `62.5 %` on `Mistral-7B → Qwen3`; see [`results/h34_fixed/`](results/h34_fixed/).)*
+
+### Spectral Contrast Explaining `Phi-3.5` Collapse (`H37`, `N = 20` diagnostic sweep)
+
+| Model, Layer & Method (`X_c`, `3,488` anchors) | `top1_var` | `r90` *(90% var. rank)* | $\sigma_1 / \sigma_{50}$ | $\sigma_1 / \sigma_{256}$ | `val_cCos` | `L4` (`N = 20`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Phi-3.5` `L8 → L1` (`platos_key`) | `99.94 %` | `1` | `725.4` | `2,147.9` | `0.1329` | `0/20` (`0 %`) |
+| `Phi-3.5` `L10 → L1` (`platos_key`) | `99.92 %` | `1` | `587.6` | `1,723.0` | `0.1494` | `0/20` (`0 %`) |
+| `Phi-3.5` `L12 → L1` (`platos_key`) | `99.89 %` | `1` | `499.8` | `1,477.6` | `0.1637` | `0/20` (`0 %`) |
+| `Phi-3.5` `L10 → L1` (`platos_key_pca256`) | `99.92 %` | `1` | `587.6` | `1,723.0` | `0.1421` | `0/20` (`0 %`) |
+| `Phi-3.5` `L16 → L1` (`platos_key_pca256`) | `99.82 %` | `1` | `378.9` | `1,209.4` | `0.1890` | `0/20` (`0 %`) |
+| **`Phi-3.5` `L16 → L1` (`platos_key_drop_pc1`)** | *(PC1 dropped)* | – | – | – | **`0.7718`** | **`13/20` (`65 %`)** |
+| **`Mistral-7B` `L16 → L1` (`platos_key`)** | **`10.59 %`** | **`249`** | **`5.54`** | **`17.80`** | **`0.7318`** | **`10/20` (`50 %`)** |
+
+---
+
+## Task & Causal Control Design
+
+To eliminate positional and magnitude heuristics (which previously allowed 2-variable tasks to score `90–95 %` without reading variable names), each of the `N = 200` prompts contains **three variables with a numeric distractor** across 3 domains (`signal`, `textile`, `politics`), with randomized slot order and balanced distractor regimes (`largest = 67`, `middle = 67`, `smallest = 66`):
+
+- **Two-Channel Injection:** Digits and syntax (`=18;`, `=145;`, `=1654.`) stay on the recipient's native embedding path (**Channel A**); only the semantic identifier spans (`config_slot`, `power_limit_w`, `sampling_rate_hz`, etc.) are extracted from donor layer `L16`, mapped into recipient layer `L1`, and injected via forward hook (**Channel B**).
+- **Causal Counterfactual Swap (`--h34-null-control`):** Holding all numbers on Channel A and the question fixed, the 3 mapped identifier payloads on Channel B are **cyclically shifted** (`slot i-1 → slot i`). A model that truly reads the mapped variable names stops producing the original answer (**Null Control** drops to `0.5–1.5 %`) and instead computes the **new shifted difference** (e.g., `18 - 1654 = -1636` instead of `145 - 18 = 127`), verified by **Counterfactual Swap** accuracy (`67.0–76.5 %`).
+- **Zero-Shot Unseen Holdout (`--h35-unseen-vars`):** Replaces all 9 calibrated identifiers with 9 unseen identifiers from 3 new domains (`aviation`, `botany`, `culinary`: `cabin_knot`, `wing_chord_mm`, `rudder_trim_deg`, `maple_trunk_mm`, `clover_stem_mm`, `acorn_yield_g`, `sourdough_crumb_g`, `kettle_brew_ml`, `skillet_roast_min`) verified to have `0 %` word and subword overlap with the `3,488` calibration anchors.
+
+---
+
+## Reproduction
+
+```bash
+pip install -r requirements.txt
+```
+
+### 1. `Mistral-7B → Qwen3-1.7B` with Stanford's `PlatosKey` ($s_{\text{rms}}$) (`H36a` & `H36b`)
+```bash
+# Calibrated Data Dictionary (N = 200 + Counterfactual Swap)
+python3 platos_key_downstream_bench.py \
+  --src mistralai/Mistral-7B-Instruct-v0.3 --tgt Qwen/Qwen3-1.7B \
+  --suite h20_level4 --device cuda --batch-size 50 --chat-wrap \
+  --hidden-bridge 16:1 --two-channel --h31-mode three_var_select \
+  --h32-semantic-fit --fit-method platos_key \
+  --n-tasks 200 --seed 42 --only-l4 --h34-null-control \
+  --json-out out_mistral_platos_key_calibrated.json
+
+# Zero-Shot Unseen Identifiers (0% overlap, N = 200)
+python3 platos_key_downstream_bench.py \
+  --src mistralai/Mistral-7B-Instruct-v0.3 --tgt Qwen/Qwen3-1.7B \
+  --suite h20_level4 --device cuda --batch-size 50 --chat-wrap \
+  --hidden-bridge 16:1 --two-channel --h31-mode three_var_select \
+  --h32-semantic-fit --fit-method platos_key \
+  --n-tasks 200 --seed 42 --only-l4 --h34-null-control --h35-unseen-vars \
+  --json-out out_mistral_platos_key_unseen.json
+```
+
+### 2. `Phi-3.5-mini → Qwen3-1.7B` with `PlatosKey + Drop-PC1` (`H38a` & `H38b`)
+```bash
+python3 platos_key_downstream_bench.py \
+  --src microsoft/Phi-3.5-mini-instruct --tgt Qwen/Qwen3-1.7B \
+  --suite h20_level4 --device cuda --batch-size 50 --chat-wrap \
+  --hidden-bridge 16:1 --two-channel --h31-mode three_var_select \
+  --h32-semantic-fit --fit-method platos_key_drop_pc1 \
+  --n-tasks 200 --seed 42 --only-l4 --h34-null-control \
+  --json-out out_phi35_drop_pc1_calibrated.json
+```
+
+Replace `--fit-method platos_key_drop_pc1` with `--fit-method ridge` or `--fit-method platos_key` (or `--fit-method platos_key_pca256`) to reproduce the remaining rows of the table.
+
+---
+
+## Scope & Limitations
+
+- Evaluated on two SentencePiece donor models (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`) mapped into one BPE recipient (`Qwen/Qwen3-1.7B`) on 3-variable arithmetic binding tasks (`N = 200`, single seed `42`).
+- `Drop-PC1` removes the single leading variance direction of `X_c` (`W = s_rms * (I - v1^T v1) R`); models with multiple massive outlier axes may require general top-$k$ deflation or mild whitening.
+- All experiments were executed on a single NVIDIA GB10 (`bfloat16` weights, `float64` SVD).
+
+---
+
+## Reference & License
+
+Built as an empirical follow-up to:
+> Vivien Cheng, Jerry Liu, Stuart H. Sul, Yasa Baig, Morris Yau, Christopher Ré (2026). *Plato's Key: The Shared Geometry of Language Models*. https://github.com/HazyResearch/platos-key
+
+Author: Asvet Jasari (Faculty of Engineering, Kiel University / CAU Kiel — independent empirical study).  
+Released under the [MIT License](LICENSE).

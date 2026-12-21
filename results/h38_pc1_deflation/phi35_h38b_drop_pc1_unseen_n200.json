@@ -1,0 +1,101 @@
+{
+  "src": "microsoft/Phi-3.5-mini-instruct",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "h24_hidden_bridge": {
+    "L_src": 16,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "fit_method": "platos_key_drop_pc1",
+    "h33_last_token_pool": false,
+    "n_tasks": 200,
+    "seed": 42,
+    "h34_null_control": true,
+    "h35_unseen_vars": true,
+    "fit_cos": 0.819,
+    "val_centered_cos": 0.7718,
+    "level4_barrier": {
+      "ok": 8,
+      "total": 200,
+      "rate": 0.04,
+      "wilson_ci95": [
+        0.0204,
+        0.0769
+      ],
+      "by_domain": {
+        "aviation": [
+          0,
+          67
+        ],
+        "botany": [
+          6,
+          67
+        ],
+        "culinary": [
+          2,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          0,
+          67
+        ],
+        "middle": [
+          6,
+          67
+        ],
+        "smallest": [
+          2,
+          66
+        ]
+      }
+    },
+    "level4_barrier_null_ctrl": {
+      "ok": 12,
+      "total": 200,
+      "rate": 0.06,
+      "wilson_ci95": [
+        0.0347,
+        0.1019
+      ],
+      "by_domain": {
+        "aviation": [
+          3,
+          67
+        ],
+        "botany": [
+          9,
+          67
+        ],
+        "culinary": [
+          0,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          3,
+          67
+        ],
+        "middle": [
+          9,
+          67
+        ],
+        "smallest": [
+          0,
+          66
+        ]
+      },
+      "ok_counterfactual_shifted": 10,
+      "shifted_rate": 0.05,
+      "shifted_wilson_ci95": [
+        0.0274,
+        0.0896
+      ]
+    }
+  },
+  "elapsed_s": 736.9
+}

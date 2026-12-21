@@ -1,0 +1,50 @@
+{
+  "src": "mistralai/Mistral-7B-Instruct-v0.3",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "h24_hidden_bridge": {
+    "L_src": 16,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "fit_method": "platos_key",
+    "h33_last_token_pool": false,
+    "n_tasks": 20,
+    "seed": 42,
+    "h34_null_control": false,
+    "h35_unseen_vars": false,
+    "fit_cos": 0.7765,
+    "val_centered_cos": 0.7318,
+    "level4_barrier": {
+      "ok": 10,
+      "total": 20,
+      "rate": 0.5,
+      "wilson_ci95": [
+        0.2993,
+        0.7007
+      ],
+      "by_domain": {
+        "technik": [
+          6,
+          7
+        ],
+        "mode": [
+          1,
+          7
+        ],
+        "politik": [
+          3,
+          6
+        ]
+      },
+      "by_distractor_regime": {
+        "fixed": [
+          10,
+          20
+        ]
+      }
+    }
+  },
+  "elapsed_s": 147.6
+}

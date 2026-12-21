@@ -1,0 +1,1779 @@
+#!/usr/bin/env python3
+"""
+Plato's Key Downstream Cross-Model Transfer Benchmark (100 Tasks: 50 Math/Physics/C + 50 Telemetry).
+Portable, self-contained, zero-leakage evaluation script comparing:
+  --anchor-mode blind     (early vocab frequency sampling)
+  --anchor-mode taxonomy  (ASCII + domain taxonomy + morphological compound splitting)
+
+Supports any two HuggingFace models or local directories (including AWQ safetensors
+for L0 embed_tokens extraction without requiring autoawq).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+import torch
+from safetensors import safe_open
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+# Optional linguistic_analyzer integration; self-contained fallback for portability
+_REPO_CORE = Path(__file__).resolve().parent
+if str(_REPO_CORE) not in sys.path:
+    sys.path.insert(0, str(_REPO_CORE))
+
+try:
+    from linguistic_analyzer import _split_compounds, export_taxonomy_anchors
+except ImportError:
+    def _split_compounds(word: str) -> List[str]:
+        parts: List[str] = []
+        for chunk in re.split(r"[-_]+", word):
+            if not chunk:
+                continue
+            camel = re.findall(r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+", chunk)
+            parts.extend(camel if camel else [chunk])
+        return parts
+
+    def export_taxonomy_anchors() -> List[str]:
+        return [
+            "vehicle", "vessel", "ship", "boat", "auv", "usv", "rv", "submarine", "craft",
+            "instrument", "hydrophone", "transponder", "sonar", "sensor", "beacon",
+            "mineral", "rock", "quartz", "granite", "basalt", "slate", "marble", "amber",
+            "fjord", "bay", "pier", "wave", "buoy", "cliff", "sand", "tide", "basin", "sill",
+            "depth", "frequency", "carrier", "pressure", "deployed", "measured", "log", "code", "auth",
+        ]
+
+
+# --- Deterministic 100-Task Benchmark Suites ----------------------------------
+
+VESSELS = [
+    "RV Poseidon-IX", "RV Alkor-IV", "RV Littorina-II", "RV Heincke-VII", "RV Meteor-XI",
+    "RV Sonne-III", "RV Maria-Merian", "RV Elisabeth-Mann", "RV Polarstern-B", "RV Deneb-V",
+    "AUV SeaCat-12", "AUV BalticEye-4", "AUV KielFisch-9", "AUV DeepScout-7", "AUV Triton-6",
+    "USV Eckern-2", "USV Fehmarn-8", "USV Laboe-5", "USV Strande-1", "USV Schilksee-3",
+    "RV Capella-II", "AUV NordSee-8", "USV Travemunde-4", "RV Walther-III", "AUV Ostsee-11",
+]
+CODES = [
+    "K93-ZIRCON-408", "M17-AMBER-219", "B44-QUARTZ-902", "T81-BASALT-315", "R62-GRANITE-550",
+    "N29-FLINT-741", "P53-JASPER-118", "V88-ONYX-634", "L14-TOPAZ-492", "D76-OPAL-827",
+    "G35-AGATE-205", "H91-GARNET-673", "F22-BERYL-389", "C68-JADE-944", "S47-PYRITE-162",
+    "W19-MICA-508", "Y83-CALCITE-731", "Z54-FELDSPAR-286", "E31-SLATE-619", "Q95-CHERT-440",
+    "J12-SPINEL-337", "U48-PERIDOT-712", "X64-CORUNDUM-529", "A77-HEMATITE-184", "B89-MALACHITE-653",
+]
+PASSES = [
+    "BALTIC-QUARTZ-77", "KIEL-FJORD-19", "FEHMARN-BELT-42", "ECKERN-BAY-88", "LABOE-PIER-31",
+    "STRANDE-WAVE-64", "SCHILKSEE-BUOY-55", "ARKONA-BASIN-13", "BORNHOLM-DEEP-90", "DARSS-SILL-27",
+    "KADET-TRENCH-71", "MECKLENBURG-36", "FLENSBURG-52", "SCHLEI-MOUTH-84", "TRAAV-SHOAL-15",
+    "ODER-BANK-69", "RUGEN-CLIFF-47", "USEDOM-SAND-23", "HELGOLAND-ROCK-96", "SYLT-TIDE-38",
+    "GOTLAND-BASIN-14", "KATTEGAT-SILL-62", "SKAGERRAK-DEEP-49", "POMERANIAN-BAY-83", "GREIFSWALD-PIER-21",
+]
+
+
+def build_telemetry_suite(n: int = 50) -> List[Dict[str, str]]:
+    """Generate `n` deterministic maritime telemetry QA logs (5 fields each)."""
+    records: List[Dict[str, str]] = []
+    for idx in range(n):
+        v = VESSELS[idx % len(VESSELS)]
+        c = CODES[(idx * 7 + idx // len(CODES)) % len(CODES)]
+        p = PASSES[(idx * 3 + idx // len(PASSES)) % len(PASSES)]
+        depth = round(18.4 + idx * 1.37, 1)
+        freq = round(1.25 + idx * 0.19, 2)
+        log_id = 101 + idx * 3
+        text = (
+            f"Telemetry Log #{log_id}: Vessel {v} deployed hydrophone transponder {c} "
+            f"at depth {depth} meters and carrier frequency {freq} kHz with auth code {p}.\n"
+        )
+        records.append({
+            "log_id": str(log_id),
+            "vessel": v,
+            "code": c,
+            "depth": f"{depth}",
+            "freq": f"{freq}",
+            "passphrase": p,
+            "ctx": text,
+            "q": (
+                f"Question: For Telemetry Log #{log_id}, state the exact vessel name, "
+                f"transponder code, depth in meters, frequency in kHz, and auth code.\nAnswer:"
+            ),
+        })
+    return records
+
+
+def build_math_physics_c_suite(n: int = 50) -> List[Dict[str, str]]:
+    """Generate `n` deterministic Math (20), Physics (15), and C-Code (15) tasks."""
+    tasks: List[Dict[str, str]] = []
+    # 20 Math tasks: determinants, dot products, linear equations, derivatives
+    for i in range(5):
+        a, b, c, d = 2 + i, 1 + (i % 3), 2 + (i % 2), 3 + i
+        tasks.append({
+            "cat": "math",
+            "ctx": f"Given matrix A = [[{a}, {b}], [{c}, {d}]].\n",
+            "q": "Question: What is the determinant of matrix A? Give only the number.\nAnswer:",
+            "ans": str(a * d - b * c),
+        })
+        u1, u2, v1, v2 = 2 + i, 3 + i, 4 + i, -(1 + i)
+        tasks.append({
+            "cat": "math",
+            "ctx": f"Let vector u = ({u1}, {u2}) and vector v = ({v1}, {v2}).\n",
+            "q": "Question: What is the dot product u . v? Give only the number.\nAnswer:",
+            "ans": str(u1 * v1 + u2 * v2),
+        })
+        m, k, x_true = 3 + i, 4 + i, 2 + i
+        rhs = m * x_true - k
+        tasks.append({
+            "cat": "math",
+            "ctx": f"Solve the linear equation {m}*x - {k} = {rhs} for x.\n",
+            "q": "Question: What is the exact value of x? Give only the number.\nAnswer:",
+            "ans": str(x_true),
+        })
+        c2, c1, x0 = 2 + (i % 4), 1 + i, 3 + i
+        tasks.append({
+            "cat": "math",
+            "ctx": f"Given f(x) = {c2}*x^2 + {c1}*x - 7.\n",
+            "q": f"Question: What is the derivative f'({x0})? Give only the number.\nAnswer:",
+            "ans": str(2 * c2 * x0 + c1),
+        })
+
+    # 15 Physics tasks: waves, Ohm's law, kinetic energy
+    for i in range(5):
+        freq = 100 * (i + 2)
+        lam = 2 + i
+        c_spd = freq * lam
+        tasks.append({
+            "cat": "physics",
+            "ctx": f"An acoustic wave travels at c = {c_spd} m/s with frequency f = {freq} Hz.\n",
+            "q": "Question: What is the wavelength in meters (c / f)? Give only the number.\nAnswer:",
+            "ans": str(lam),
+        })
+        r, cur = 4 + 2 * i, 3 + i
+        tasks.append({
+            "cat": "physics",
+            "ctx": f"A resistor R = {r} Ohm carries a steady current I = {cur} A.\n",
+            "q": "Question: What is the voltage U = R * I in Volts? Give only the number.\nAnswer:",
+            "ans": str(r * cur),
+        })
+        mass, vel = 2 * (i + 1), 4 + 2 * i
+        tasks.append({
+            "cat": "physics",
+            "ctx": f"A mass m = {mass} kg moves at velocity v = {vel} m/s.\n",
+            "q": "Question: What is the kinetic energy 0.5 * m * v^2 in Joules? Give only the number.\nAnswer:",
+            "ans": str((mass * vel * vel) // 2),
+        })
+
+    # 15 C-Code tasks: bitshifts, loops, structs
+    for i in range(5):
+        a, b = 2 + i, 3 + 2 * i
+        tasks.append({
+            "cat": "c_code",
+            "ctx": f"int f(int a, int b) {{ return (a << 2) + b; }}\n// called with f({a}, {b})\n",
+            "q": f"Question: What integer does f({a}, {b}) return? Give only the number.\nAnswer:",
+            "ans": str((a << 2) + b),
+        })
+        n_end = 3 + i
+        s_val = sum(k * k for k in range(1, n_end + 1))
+        tasks.append({
+            "cat": "c_code",
+            "ctx": f"int s = 0; for (int i = 1; i <= {n_end}; i++) {{ s += i * i; }}\n",
+            "q": "Question: What is the final value of s? Give only the number.\nAnswer:",
+            "ans": str(s_val),
+        })
+        px, py = 3 + i, 10 + 2 * i
+        tasks.append({
+            "cat": "c_code",
+            "ctx": f"struct P {{ int x; int y; }}; struct P p = {{{px}, {py}}}; int d = p.y - p.x;\n",
+            "q": "Question: What is the value of d? Give only the number.\nAnswer:",
+            "ans": str(py - px),
+        })
+
+    return tasks[:n]
+
+
+# --- Embedding Loader & Anchor Builder ----------------------------------------
+
+def load_input_embeddings(model_path_or_id: str, device: str) -> Tuple[AutoTokenizer, np.ndarray]:
+    """Load tokenizer + L0 embed_tokens matrix (supports AWQ safetensors without autoawq)."""
+    tok = AutoTokenizer.from_pretrained(model_path_or_id)
+    p = Path(model_path_or_id)
+    idx_file = p / "model.safetensors.index.json"
+    if idx_file.exists():
+        wmap = json.loads(idx_file.read_text())["weight_map"]
+        for key in ("model.embed_tokens.weight", "model.language_model.embed_tokens.weight"):
+            if key in wmap:
+                with safe_open(str(p / wmap[key]), framework="pt") as f:
+                    return tok, f.get_tensor(key).float().numpy()
+
+    model = AutoModelForCausalLM.from_pretrained(model_path_or_id, dtype=torch.bfloat16)
+    E = model.get_input_embeddings().weight.detach().cpu().float().numpy()
+    del model
+    return tok, E
+
+
+def _forbidden_fragments() -> set[str]:
+    frags: set[str] = set()
+    for lst in (VESSELS, CODES, PASSES):
+        for item in lst:
+            for part in re.split(r"[^A-Za-z]+", item):
+                if len(part) >= 3:
+                    frags.add(part.lower())
+    return frags
+
+
+def _build_surface_map(tok) -> Dict[str, int]:
+    """Map canonical surface string (preserving leading space) -> first token ID."""
+    vocab_size = len(tok)
+    special_ids = set(getattr(tok, "all_special_ids", []) or [])
+    # Detect SentencePiece-style leading '▁' marker in vocabulary
+    sample_n = min(vocab_size, 2000)
+    is_sp = any(
+        isinstance(tok.convert_ids_to_tokens(i), str) and tok.convert_ids_to_tokens(i).startswith("▁")
+        for i in range(sample_n)
+    )
+    surface_map: Dict[str, int] = {}
+    for tid in range(vocab_size):
+        if tid in special_ids:
+            continue
+        raw = tok.convert_ids_to_tokens(tid)
+        if not isinstance(raw, str) or not raw:
+            continue
+        if is_sp:
+            if raw.startswith("▁"):
+                s = " " + raw[1:] if len(raw) > 1 else " "
+            elif raw.startswith("<0x") and raw.endswith(">") and len(raw) == 6:
+                try:
+                    b = int(raw[3:5], 16)
+                    s = chr(b) if b < 128 else ""
+                except ValueError:
+                    s = ""
+            elif raw.startswith("<") and raw.endswith(">"):
+                continue
+            else:
+                s = raw
+        else:
+            s = tok.decode([tid])
+        if s and s not in surface_map:
+            surface_map[s] = tid
+    return surface_map
+
+
+def build_anchors(
+    tok_src,
+    tok_tgt,
+    mode: str,
+    n_anchors: int,
+    forbidden: set[str],
+) -> Tuple[List[int], List[int], Dict[str, int]]:
+    """Build strictly leakage-filtered shared 1-token anchor pairs."""
+    src_map = _build_surface_map(tok_src)
+    tgt_map = _build_surface_map(tok_tgt)
+
+    ids_src: List[int] = []
+    ids_tgt: List[int] = []
+    seen: set[int] = set()
+
+    def is_forbidden(s: str) -> bool:
+        low = s.strip().lower()
+        return len(low) >= 4 and any(f in low or low in f for f in forbidden)
+
+    def try_add(s: str) -> bool:
+        if is_forbidden(s):
+            return False
+        sid = src_map.get(s)
+        tid = tgt_map.get(s)
+        if sid is not None and tid is not None and sid not in seen:
+            seen.add(sid)
+            ids_src.append(sid)
+            ids_tgt.append(tid)
+            return True
+        return False
+
+    n_ascii, n_tax = 0, 0
+    if mode == "taxonomy":
+        for sp in (" ", "\n"):
+            sid, tid = src_map.get(sp), tgt_map.get(sp)
+            if sid is not None and tid is not None and sid not in seen:
+                seen.add(sid)
+                ids_src.append(sid)
+                ids_tgt.append(tid)
+        ascii_chars = [chr(c) for c in range(32, 127)]
+        for s in ascii_chars + [" " + ch for ch in ascii_chars if ch != " "]:
+            try_add(s)
+        n_ascii = len(ids_src)
+
+        for w in export_taxonomy_anchors():
+            for var in (w, w.lower(), w.capitalize(), w.upper(), " " + w, " " + w.capitalize(), " " + w.upper()):
+                try_add(var)
+        n_tax = len(ids_src) - n_ascii
+
+    vocab_cap = min(len(tok_src), 50000)
+    for s, sid in src_map.items():
+        if len(ids_src) >= n_anchors:
+            break
+        if sid >= vocab_cap or sid in seen:
+            continue
+        if mode == "taxonomy" and (not s.isascii() or is_forbidden(s)):
+            continue
+        if mode == "blind" and is_forbidden(s):
+            continue
+        tid = tgt_map.get(s)
+        if tid is not None:
+            seen.add(sid)
+            ids_src.append(sid)
+            ids_tgt.append(tid)
+
+    return ids_src, ids_tgt, {"total": len(ids_src), "ascii": n_ascii, "taxonomy": n_tax}
+
+
+def fit_bridge(
+    E_src: np.ndarray,
+    E_tgt: np.ndarray,
+    ids_src: List[int],
+    ids_tgt: List[int],
+    method: str,
+) -> Tuple[object, float]:
+    """Fit linear bridge W: E_src[ids_src] -> E_tgt[ids_tgt] (procrustes, ridge, or centered_ridge)."""
+    X = E_src[ids_src]
+    Y = E_tgt[ids_tgt]
+
+    if method == "auto":
+        method = "procrustes" if X.shape[1] == Y.shape[1] else "ridge"
+
+    if method == "procrustes":
+        U, _, Vt = np.linalg.svd(X.T @ Y, full_matrices=False)
+        scale = float(np.mean(np.linalg.norm(Y, axis=1)) / (np.mean(np.linalg.norm(X, axis=1)) + 1e-8))
+        W = (U @ Vt * scale).astype(np.float32)
+        pred = X @ W
+        cos = float(np.mean([np.dot(pred[i], Y[i]) / (np.linalg.norm(pred[i]) * np.linalg.norm(Y[i]) + 1e-8) for i in range(len(X))]))
+        return W, cos
+
+    if method == "platos_key":
+        # Stanford HazyResearch/platos-key Eq. 1: float64 thin SVD semi-orthogonal Procrustes + Frobenius RMS scale.
+        X64 = X.astype(np.float64)
+        Y64 = Y.astype(np.float64)
+        U, _, Vt = np.linalg.svd(X64.T @ Y64, full_matrices=False)
+        R = U @ Vt
+        s_rms = float(np.linalg.norm(Y64) / max(float(np.linalg.norm(X64)), 1e-300))
+        W = (s_rms * R).astype(np.float32)
+        pred = X @ W
+        cos = float(np.mean([np.dot(pred[i], Y[i]) / (np.linalg.norm(pred[i]) * np.linalg.norm(Y[i]) + 1e-8) for i in range(len(X))]))
+        return W, cos
+
+    if method == "platos_key_pca256":
+        # Stanford HazyResearch/platos-key PCAProcrustes(rank=256) in float64.
+        X64 = X.astype(np.float64)
+        Y64 = Y.astype(np.float64)
+        r = min(256, X64.shape[1], Y64.shape[1], X64.shape[0] - 1)
+        _, _, Vhx = np.linalg.svd(X64, full_matrices=False)
+        _, _, Vhy = np.linalg.svd(Y64, full_matrices=False)
+        P_A = Vhx[:r].T
+        P_B = Vhy[:r].T
+        Xr = X64 @ P_A
+        Yr = Y64 @ P_B
+        U, _, Vt = np.linalg.svd(Xr.T @ Yr, full_matrices=False)
+        R = U @ Vt
+        s_rms = float(np.linalg.norm(Yr) / max(float(np.linalg.norm(Xr)), 1e-300))
+        W = (s_rms * (P_A @ R @ P_B.T)).astype(np.float32)
+        pred = X @ W
+        cos = float(np.mean([np.dot(pred[i], Y[i]) / (np.linalg.norm(pred[i]) * np.linalg.norm(Y[i]) + 1e-8) for i in range(len(X))]))
+        return W, cos
+
+    if method == "platos_key_drop_pc1":
+        # H38: Surgical Rank-1 outlier deflation (project out PC1 of X_c), then exact Stanford PlatosKey (s_rms, float64).
+        X64 = X.astype(np.float64)
+        Y64 = Y.astype(np.float64)
+        _, Sx, Vhx = np.linalg.svd(X64, full_matrices=False)
+        v1 = Vhx[0:1, :]
+        X_defl = X64 - (X64 @ v1.T) @ v1
+        U, _, Vt = np.linalg.svd(X_defl.T @ Y64, full_matrices=False)
+        R = U @ Vt
+        s_rms = float(np.linalg.norm(Y64) / max(float(np.linalg.norm(X_defl)), 1e-300))
+        # Fold (I - v1^T v1) into W so inference automatically removes PC1 from test vectors before s_rms * R
+        W = (s_rms * (R - v1.T @ (v1 @ R))).astype(np.float32)
+        pred = X @ W
+        cos = float(np.mean([np.dot(pred[i], Y[i]) / (np.linalg.norm(pred[i]) * np.linalg.norm(Y[i]) + 1e-8) for i in range(len(X))]))
+        return W, cos
+
+    centered = method == "centered_ridge"
+    sym_weighted = method == "sym_weighted_ridge"
+    mu_src = np.mean(X, axis=0, dtype=np.float32) if centered else None
+    mu_tgt = np.mean(Y, axis=0, dtype=np.float32) if centered else None
+    X_fit = (X - mu_src) if centered else X
+    Y_fit = (Y - mu_tgt) if centered else Y
+    if sym_weighted:
+        # Boost first 256 anchors (ASCII digits/operators/symbols come first in build_anchors)
+        w_vec = np.ones((len(X_fit), 1), dtype=np.float32)
+        w_vec[: min(256, len(w_vec))] = 10.0  # 100x squared error weight on digits/symbols
+        X_fit = X_fit * w_vec
+        Y_fit = Y_fit * w_vec
+
+    # Ridge with 90/10 validation alpha selection
+    rng = np.random.default_rng(42)
+    perm = rng.permutation(len(X_fit))
+    Xp, Yp = X_fit[perm], Y_fit[perm]
+    Y_raw_p = Y[perm]
+    split = int(0.9 * len(Xp))
+    X_tr, Y_tr, X_va, Y_va = Xp[:split], Yp[:split], Xp[split:], Y_raw_p[split:]
+
+    best_alpha, best_cos = 1.0, -1.0
+    XtX, XtY = X_tr.T @ X_tr, X_tr.T @ Y_tr
+    x_energy = float(np.mean(np.sum(X_tr * X_tr, axis=1))) + 1e-8
+    for rel_alpha in (1e-3, 1e-2, 0.05, 0.2, 1.0, 5.0):
+        alpha = rel_alpha * x_energy
+        Wc = np.linalg.solve(XtX + alpha * np.eye(X.shape[1], dtype=np.float32), XtY).astype(np.float32)
+        pv = (X_va @ Wc + mu_tgt) if centered else (X_va @ Wc)
+        c_va = float(np.mean([np.dot(pv[i], Y_va[i]) / (np.linalg.norm(pv[i]) * np.linalg.norm(Y_va[i]) + 1e-8) for i in range(len(X_va))]))
+        if c_va > best_cos:
+            best_cos, best_alpha = c_va, alpha
+
+    W = np.linalg.solve(X_fit.T @ X_fit + best_alpha * np.eye(X.shape[1], dtype=np.float32), X_fit.T @ Y_fit).astype(np.float32)
+    if not centered:
+        return W, best_cos
+    tgt_norm = float(np.mean(np.linalg.norm(Y, axis=1)))
+    return {"W": W, "mu_src": mu_src, "mu_tgt": mu_tgt, "tgt_norm": tgt_norm}, best_cos
+
+
+def _project_src(X_in: np.ndarray, bridge: object) -> np.ndarray:
+    """Apply linear or mean-centered norm-matched bridge to source embeddings."""
+    if isinstance(bridge, dict):
+        proj = (X_in - bridge["mu_src"]) @ bridge["W"] + bridge["mu_tgt"]
+        norms = np.linalg.norm(proj, axis=1, keepdims=True) + 1e-8
+        return (proj / norms * bridge["tgt_norm"]).astype(np.float32)
+    return X_in @ bridge
+
+
+# --- Evaluation Helpers -------------------------------------------------------
+
+def encode_with_optional_morph(tok_src, text: str, calibrated_set: set[int], use_morph: bool) -> List[int]:
+    raw_ids = tok_src.encode(text, add_special_tokens=False)
+    if not use_morph:
+        return raw_ids
+    out_ids: List[int] = []
+    for tid in raw_ids:
+        if tid in calibrated_set:
+            out_ids.append(tid)
+            continue
+        parts = _split_compounds(tok_src.decode([tid]))
+        if len(parts) > 1:
+            re_ids = tok_src.encode(" ".join(parts), add_special_tokens=False)
+            if any(rid in calibrated_set for rid in re_ids):
+                out_ids.extend(re_ids)
+                continue
+        out_ids.append(tid)
+    return out_ids
+
+
+def generate_from_embeds(model, tok, embeds: torch.Tensor, max_new_tokens: int) -> str:
+    attn = torch.ones((1, embeds.shape[1]), dtype=torch.long, device=embeds.device)
+    with torch.inference_mode():
+        out = model.generate(
+            inputs_embeds=embeds,
+            attention_mask=attn,
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            pad_token_id=tok.eos_token_id,
+        )
+    return tok.decode(out[0], skip_special_tokens=True)
+
+
+def generate_from_embeds_batch(model, tok, embeds_list: List[torch.Tensor], max_new_tokens: int) -> List[str]:
+    """Left-pad variable-length prompt embeddings and generate in one GPU batch."""
+    if not embeds_list:
+        return []
+    if len(embeds_list) == 1:
+        return [generate_from_embeds(model, tok, embeds_list[0], max_new_tokens)]
+    max_len = max(e.shape[1] for e in embeds_list)
+    dim = embeds_list[0].shape[2]
+    dev = embeds_list[0].device
+    dtype = embeds_list[0].dtype
+    bsz = len(embeds_list)
+    batch_embeds = torch.zeros((bsz, max_len, dim), dtype=dtype, device=dev)
+    attn = torch.zeros((bsz, max_len), dtype=torch.long, device=dev)
+    for idx, emb in enumerate(embeds_list):
+        seq_len = emb.shape[1]
+        batch_embeds[idx, max_len - seq_len :, :] = emb[0]
+        attn[idx, max_len - seq_len :] = 1
+    with torch.inference_mode():
+        out = model.generate(
+            inputs_embeds=batch_embeds,
+            attention_mask=attn,
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            pad_token_id=tok.eos_token_id,
+        )
+    return [tok.decode(row, skip_special_tokens=True) for row in out]
+
+
+def match_number(ans_text: str, expected: str) -> bool:
+    exp_val = float(expected)
+    boxed = re.findall(r"\\boxed\{(-?\d+(?:\.\d+)?)\}", ans_text)
+    if boxed:
+        try:
+            if abs(float(boxed[-1]) - exp_val) < 1e-6:
+                return True
+        except ValueError:
+            pass
+    first_line = ans_text.strip().splitlines()[0] if ans_text.strip() else ""
+    nums_first = re.findall(r"-?\d+(?:\.\d+)?", first_line)
+    nums_all = re.findall(r"-?\d+(?:\.\d+)?", ans_text)
+    if not nums_all:
+        return False
+    cands = ([nums_first[-1], nums_first[0]] if nums_first else []) + [nums_all[-1]]
+    return any(abs(float(n) - exp_val) < 1e-6 for n in cands)
+
+
+def _chat_wrap_affixes(tok_tgt) -> Tuple[str, str]:
+    """Return (prefix, suffix) from the target tokenizer's chat template, disabling thinking if supported."""
+    if not getattr(tok_tgt, "chat_template", None):
+        return "", ""
+    try:
+        rendered = tok_tgt.apply_chat_template(
+            [{"role": "user", "content": "__PLATO_SLOT__"}],
+            tokenize=False,
+            add_generation_prompt=True,
+            enable_thinking=False,
+        )
+    except TypeError:
+        rendered = tok_tgt.apply_chat_template(
+            [{"role": "user", "content": "__PLATO_SLOT__"}],
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+    if "__PLATO_SLOT__" not in rendered:
+        return "", ""
+    pre, suf = rendered.split("__PLATO_SLOT__", 1)
+    return pre, suf
+
+
+def _build_prompt_embeds(
+    tok_src,
+    tok_tgt,
+    E_src: np.ndarray,
+    E_tgt_layer,
+    W: np.ndarray,
+    ctx_text: str,
+    q_text: str,
+    calibrated_set: set[int],
+    use_morph: bool,
+    affixes: Tuple[str, str],
+    dev: str,
+) -> torch.Tensor:
+    parts: List[torch.Tensor] = []
+    pre, suf = affixes
+    if pre:
+        p_ids = tok_tgt(pre, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+        parts.append(E_tgt_layer(p_ids))
+    s_ids = encode_with_optional_morph(tok_src, ctx_text, calibrated_set, use_morph)
+    parts.append(torch.from_numpy(_project_src(E_src[s_ids], W)).unsqueeze(0).to(device=dev, dtype=torch.bfloat16))
+    q_ids = tok_tgt(q_text, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+    parts.append(E_tgt_layer(q_ids))
+    if suf:
+        suf_ids = tok_tgt(suf, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+        parts.append(E_tgt_layer(suf_ids))
+    return torch.cat(parts, dim=1)
+
+
+# --- CLI Entrypoint -----------------------------------------------------------
+
+# --- H17 DDD + Data Dictionary + Hilbert Orthogonality Suite ------------------
+
+H17_DOMAINS: Dict[str, Dict[str, object]] = {
+    "technik": {
+        "raw_c1": ["channel", "filter", "band", "level", "buffer"],
+        "raw_c2": ["channel", "filter", "band", "level", "buffer"],
+        "dd_c1": ["sampling_rate_hz", "nyquist_cutoff_hz", "bandpass_order", "adc_gain_db", "dsp_ring_samples"],
+        "dd_c2": ["alarm_threshold_db", "config_slot_index", "watchdog_timeout_ms", "cfg_revision_id", "max_power_watt"],
+    },
+    "mode": {
+        "raw_c1": ["cut", "measure", "thread", "draw", "grain"],
+        "raw_c2": ["cut", "measure", "thread", "draw", "grain"],
+        "dd_c1": ["pattern_cut_mm", "seam_allowance_mm", "chest_girth_cm", "sleeve_length_cm", "dart_angle_deg"],
+        "dd_c2": ["cotton_blend_pct", "fabric_gsm_weight", "wash_temp_celsius", "shrinkage_rate_pct", "iron_heat_level"],
+    },
+    "politik": {
+        "raw_c1": ["motion", "majority", "cap", "reading", "seat"],
+        "raw_c2": ["motion", "majority", "cap", "reading", "seat"],
+        "dd_c1": ["bill_reading_stage", "amendment_count", "veto_deadline_days", "plenary_quorum_seats", "statute_year"],
+        "dd_c2": ["fiscal_cap_eur", "coalition_seat_share", "budget_slot_id", "debt_brake_pct", "mandate_term_years"],
+    },
+}
+
+
+def _mean_phrase_vec(tok, E: np.ndarray, phrase: str) -> Optional[np.ndarray]:
+    ids = tok.encode(phrase.replace("_", " "), add_special_tokens=False)
+    if not ids:
+        return None
+    v = E[ids].mean(axis=0).astype(np.float64)
+    n = np.linalg.norm(v)
+    return (v / n) if n > 1e-12 else None
+
+
+def _subspace_overlap(vecs_a: List[np.ndarray], vecs_b: List[np.ndarray]) -> float:
+    """Mean squared cosine of principal angles (1.0 = identical, 0.0 = orthogonal)."""
+    if not vecs_a or not vecs_b:
+        return float("nan")
+    A = np.stack(vecs_a, axis=1)
+    B = np.stack(vecs_b, axis=1)
+    Qa, _ = np.linalg.qr(A)
+    Qb, _ = np.linalg.qr(B)
+    svals = np.linalg.svd(Qa.T @ Qb, compute_uv=False)
+    return float(np.mean(svals ** 2))
+
+
+def measure_h17_orthogonality(tok, E: np.ndarray) -> Dict[str, object]:
+    """Measure subspace overlap (0=orthogonal, 1=collinear) raw vs Data Dictionary."""
+    within_raw: Dict[str, float] = {}
+    within_dd: Dict[str, float] = {}
+    dd_bases: Dict[str, List[np.ndarray]] = {}
+    for dom, spec in H17_DOMAINS.items():
+        v_raw1 = [v for t in spec["raw_c1"] if (v := _mean_phrase_vec(tok, E, t)) is not None]
+        v_raw2 = [v for t in spec["raw_c2"] if (v := _mean_phrase_vec(tok, E, t)) is not None]
+        v_dd1 = [v for t in spec["dd_c1"] if (v := _mean_phrase_vec(tok, E, t)) is not None]
+        v_dd2 = [v for t in spec["dd_c2"] if (v := _mean_phrase_vec(tok, E, t)) is not None]
+        within_raw[dom] = round(_subspace_overlap(v_raw1, v_raw2), 4)
+        within_dd[dom] = round(_subspace_overlap(v_dd1, v_dd2), 4)
+        dd_bases[dom] = v_dd1 + v_dd2
+    cross_dd = {
+        "technik_vs_mode": round(_subspace_overlap(dd_bases["technik"], dd_bases["mode"]), 4),
+        "technik_vs_politik": round(_subspace_overlap(dd_bases["technik"], dd_bases["politik"]), 4),
+        "mode_vs_politik": round(_subspace_overlap(dd_bases["mode"], dd_bases["politik"]), 4),
+    }
+    return {"within_raw": within_raw, "within_dd": within_dd, "cross_domain_dd": cross_dd}
+
+
+def build_h17_ddd_suite() -> List[Dict[str, str]]:
+    """30 paired tasks (10 Technik, 10 Mode, 10 Politik; 5 Homonym + 5 Polysemy each)."""
+    tasks: List[Dict[str, str]] = []
+    # Technik (5 homonym + 5 polysemy)
+    for i in range(5):
+        fs = 2000 + i * 400
+        slot = 3 + i
+        gain = 6 + i
+        lim = 12 + i * 2
+        tasks.append({
+            "domain": "technik", "kind": "homonym",
+            "ctx_a": f"System note: channel is {fs} Hz, channel is {slot}, level is {gain} dB, level is {lim} dB.",
+            "q_a": "What is the channel frequency in Hz minus the channel slot? Reply with only the number.",
+            "ctx_b": (
+                f"[Bounded Context: SignalPath] sampling_rate_hz={fs}; adc_gain_db={gain}.\n"
+                f"[Bounded Context: ConfigLimit] config_slot_index={slot}; alarm_threshold_db={lim}.\n"
+                f"[Context Map] SignalPath.sampling_rate_hz -> ConfigLimit.config_slot_index."
+            ),
+            "q_b": "Compute sampling_rate_hz minus config_slot_index. Reply with only the number.",
+            "ans": str(fs - slot),
+        })
+    for i in range(5):
+        fc_spec = 500 + i * 100
+        fc_buf = 64 + i * 16
+        bw_ord = 2 + i
+        watt = 10 + i * 5
+        tasks.append({
+            "domain": "technik", "kind": "polysemy",
+            "ctx_a": f"Filter spec uses filter {fc_spec} Hz and band {bw_ord}; filter instance uses filter {fc_buf} samples and band {watt} W.",
+            "q_a": "What is the filter cutoff in Hz plus the filter buffer samples? Reply with only the number.",
+            "ctx_b": (
+                f"[Bounded Context: SignalSpec] nyquist_cutoff_hz={fc_spec}; bandpass_order={bw_ord}.\n"
+                f"[Bounded Context: RuntimeBuffer] dsp_ring_samples={fc_buf}; max_power_watt={watt}.\n"
+                f"[Context Map] SignalSpec.nyquist_cutoff_hz paired with RuntimeBuffer.dsp_ring_samples."
+            ),
+            "q_b": "Compute nyquist_cutoff_hz plus dsp_ring_samples. Reply with only the number.",
+            "ans": str(fc_spec + fc_buf),
+        })
+    # Mode (5 homonym + 5 polysemy)
+    for i in range(5):
+        cut_mm = 420 + i * 20
+        cut_pct = 15 + i * 5
+        seam = 10 + i
+        temp = 30 + i * 10
+        tasks.append({
+            "domain": "mode", "kind": "homonym",
+            "ctx_a": f"Garment card: cut is {cut_mm} mm, cut is {cut_pct} percent, measure is {seam} mm, measure is {temp} C.",
+            "q_a": "What is the cut in mm plus the measure in mm? Reply with only the number.",
+            "ctx_b": (
+                f"[Bounded Context: GarmentCut] pattern_cut_mm={cut_mm}; seam_allowance_mm={seam}.\n"
+                f"[Bounded Context: TextileCare] shrinkage_rate_pct={cut_pct}; wash_temp_celsius={temp}.\n"
+                f"[Context Map] GarmentCut(pattern_cut_mm, seam_allowance_mm) -> total_cut_mm."
+            ),
+            "q_b": "Compute pattern_cut_mm plus seam_allowance_mm. Reply with only the number.",
+            "ans": str(cut_mm + seam),
+        })
+    for i in range(5):
+        chest = 96 + i * 4
+        gsm = 180 + i * 20
+        sleeve = 60 + i * 2
+        cotton = 70 + i * 5
+        tasks.append({
+            "domain": "mode", "kind": "polysemy",
+            "ctx_a": f"Pattern model: measure is {chest} cm and draw is {sleeve} cm; fabric roll: measure is {gsm} gsm and draw is {cotton} pct.",
+            "q_a": "What is the pattern measure in cm minus the pattern draw in cm? Reply with only the number.",
+            "ctx_b": (
+                f"[Bounded Context: GarmentSpec] chest_girth_cm={chest}; sleeve_length_cm={sleeve}.\n"
+                f"[Bounded Context: FabricMaterial] fabric_gsm_weight={gsm}; cotton_blend_pct={cotton}.\n"
+                f"[Context Map] GarmentSpec(chest_girth_cm, sleeve_length_cm) -> torso_delta_cm."
+            ),
+            "q_b": "Compute chest_girth_cm minus sleeve_length_cm. Reply with only the number.",
+            "ans": str(chest - sleeve),
+        })
+    # Politik (5 homonym + 5 polysemy)
+    for i in range(5):
+        quorum = 310 + i * 10
+        cap_eur = 500 + i * 100
+        days = 14 + i * 7
+        years = 4 + i
+        tasks.append({
+            "domain": "politik", "kind": "homonym",
+            "ctx_a": f"Parliament note: majority is {quorum} seats, cap is {cap_eur} MEUR, majority is {days} days, cap is {years} years.",
+            "q_a": "What is the seat majority plus the days deadline? Reply with only the number.",
+            "ctx_b": (
+                f"[Bounded Context: Legislation] plenary_quorum_seats={quorum}; veto_deadline_days={days}.\n"
+                f"[Bounded Context: BudgetMandate] fiscal_cap_eur={cap_eur}; mandate_term_years={years}.\n"
+                f"[Context Map] Legislation(plenary_quorum_seats, veto_deadline_days) -> procedural_sum."
+            ),
+            "q_b": "Compute plenary_quorum_seats plus veto_deadline_days. Reply with only the number.",
+            "ans": str(quorum + days),
+        })
+    for i in range(5):
+        stage = 2 + (i % 3)
+        amends = 12 + i * 3
+        seats = 360 + i * 15
+        debt = 3 + i
+        tasks.append({
+            "domain": "politik", "kind": "polysemy",
+            "ctx_a": f"Motion draft: reading {stage}, motion changes {amends}; motion vote: coalition {seats} seats, motion limit {debt} pct.",
+            "q_a": "What is the coalition seats divided by reading stage? Reply with only the number.",
+            "ctx_b": (
+                f"[Bounded Context: DraftProcedure] bill_reading_stage={stage}; amendment_count={amends}.\n"
+                f"[Bounded Context: CoalitionMandate] coalition_seat_share={seats}; debt_brake_pct={debt}.\n"
+                f"[Context Map] CoalitionMandate.coalition_seat_share / DraftProcedure.bill_reading_stage."
+            ),
+            "q_b": "Compute coalition_seat_share divided by bill_reading_stage. Reply with only the number.",
+            "ans": str(round(seats / stage, 4) if seats % stage else seats // stage),
+        })
+    return tasks
+
+
+def build_h19_formal_suite() -> List[Dict[str, str]]:
+    """15 identical-logic tasks across 3 formalization levels: prose (s0) < DDD+DD (s1) < C-code (s2)."""
+    tasks: List[Dict[str, str]] = []
+    for i in range(5):
+        fs = 2400 + i * 200
+        bak = 1000 + i * 100
+        slot = 5 + i * 2
+        tasks.append({
+            "domain": "technik",
+            "ctx_0": f"The main sensor runs at {fs} samples per second while the backup runs at {bak} samples per second, and the channel offset is {slot}.",
+            "q_0": "Subtract the channel offset from the main sensor rate. Reply with only the number.",
+            "ctx_1": f"[Bounded Context: SignalPath] sampling_rate_hz={fs}; backup_rate_hz={bak}.\n[Bounded Context: ConfigSlot] config_slot_index={slot}.\n[Context Map] SignalPath.sampling_rate_hz - ConfigSlot.config_slot_index.",
+            "q_1": "Compute sampling_rate_hz minus config_slot_index. Reply with only the number.",
+            "ctx_2": f"int sampling_rate_hz = {fs}; int backup_rate_hz = {bak}; int config_slot_index = {slot}; int out = sampling_rate_hz - config_slot_index;",
+            "q_2": "What is the integer value of out? Reply with only the number.",
+            "ans": str(fs - slot),
+        })
+    for i in range(5):
+        w = 420 + i * 20
+        seam = 12 + i * 2
+        pad = 30 + i * 5
+        tasks.append({
+            "domain": "geom",
+            "ctx_0": f"A panel has a base width of {w} millimeters, a seam margin of {seam} millimeters, and a reserve pad of {pad} millimeters.",
+            "q_0": "Add the base width and the seam margin together. Reply with only the number.",
+            "ctx_1": f"[Bounded Context: CutSpec] pattern_width_mm={w}; seam_margin_mm={seam}.\n[Bounded Context: StockMargin] reserve_pad_mm={pad}.\n[Context Map] CutSpec.pattern_width_mm + CutSpec.seam_margin_mm.",
+            "q_1": "Compute pattern_width_mm plus seam_margin_mm. Reply with only the number.",
+            "ctx_2": f"int pattern_width_mm = {w}; int seam_margin_mm = {seam}; int reserve_pad_mm = {pad}; int total_mm = pattern_width_mm + seam_margin_mm;",
+            "q_2": "What is the integer value of total_mm? Reply with only the number.",
+            "ans": str(w + seam),
+        })
+    for i in range(5):
+        cap = 500 + i * 50
+        used = 120 + i * 10
+        days = 14 + i * 7
+        tasks.append({
+            "domain": "budget",
+            "ctx_0": f"The annual fund cap is {cap} thousand euros, {used} thousand euros are already committed, and the review window is {days} days.",
+            "q_0": "How many thousand euros remain below the annual fund cap? Reply with only the number.",
+            "ctx_1": f"[Bounded Context: FiscalLimit] annual_cap_keur={cap}; committed_keur={used}.\n[Bounded Context: Schedule] review_days={days}.\n[Context Map] FiscalLimit.annual_cap_keur - FiscalLimit.committed_keur.",
+            "q_1": "Compute annual_cap_keur minus committed_keur. Reply with only the number.",
+            "ctx_2": f"int annual_cap_keur = {cap}; int committed_keur = {used}; int review_days = {days}; int free_keur = annual_cap_keur - committed_keur;",
+            "q_2": "What is the integer value of free_keur? Reply with only the number.",
+            "ans": str(cap - used),
+        })
+    return tasks
+
+
+def _tda_context_graph_check(nodes: List[str], edges: List[Tuple[str, str]], units_ok: bool) -> Tuple[bool, int, int]:
+    """Deterministic TDA check: (passed, beta_0 components, beta_1 cycle count)."""
+    parent = {n: n for n in nodes}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for u, v in edges:
+        ru, rv = find(u), find(v)
+        if ru != rv:
+            parent[ru] = rv
+    beta0 = len({find(n) for n in nodes})
+    # Directed cycle check (beta_1 > 0 if cycle exists in dependency graph)
+    adj: Dict[str, List[str]] = {n: [] for n in nodes}
+    for u, v in edges:
+        adj[u].append(v)
+    state: Dict[str, int] = {}
+    cycles = 0
+
+    def dfs(u: str) -> None:
+        nonlocal cycles
+        state[u] = 1
+        for nxt in adj[u]:
+            if state.get(nxt, 0) == 1:
+                cycles += 1
+            elif state.get(nxt, 0) == 0:
+                dfs(nxt)
+        state[u] = 2
+
+    for n in nodes:
+        if state.get(n, 0) == 0:
+            dfs(n)
+    return (cycles == 0 and units_ok), beta0, cycles
+
+
+def _wilson_ci95(ok: int, n: int) -> Tuple[float, float]:
+    if n <= 0:
+        return (0.0, 0.0)
+    z = 1.959963984540054
+    p = ok / n
+    denom = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denom
+    half = (z * float(np.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n))) / denom
+    return (round(max(0.0, center - half), 4), round(min(1.0, center + half), 4))
+
+
+def build_h20_level4_suite(h31_mode: str = "none", n_tasks: int = 20, seed: int = 42, unseen_vars: bool = False) -> Tuple[List[Dict[str, object]], List[Dict[str, object]]]:
+    """Multi-context tasks + 4 causal/topological traps for Level-1 vs Level-4.
+
+    h31_mode:
+      - 'none': standard H20/H30 order
+      - 'swap_order': H31a reversed variable order to test position-shortcut falsification
+      - 'three_var_select': H31b 3 variables with distractor to force semantic binding
+    If n_tasks != 20 and h31_mode == 'three_var_select', generates n_tasks randomized
+    3-variable tasks across all 3 domains with permuted slot order and mixed distractor
+    magnitudes (smaller / middle / larger) plus counterfactual shifted targets (H34/H35).
+    """
+    valid: List[Dict[str, object]] = []
+    if n_tasks != 20 and h31_mode == "three_var_select":
+        rng = np.random.default_rng(seed)
+        if unseen_vars:
+            # H35: 9 zero-shot unseen identifiers (0% literal or component overlap with H32 anchors/taxonomy)
+            dom_specs = [
+                ("aviation", "cabin_knot", "wing_chord_mm", "rudder_trim_deg", ["AirframeSpec", "FlightTrim"], [("AirframeSpec", "FlightTrim")]),
+                ("botany", "maple_trunk_mm", "clover_stem_mm", "acorn_yield_g", ["ForestPlot", "CanopyLog"], [("ForestPlot", "CanopyLog")]),
+                ("culinary", "sourdough_crumb_g", "kettle_brew_ml", "skillet_roast_min", ["BakeryBatch", "StoveTimer"], [("BakeryBatch", "StoveTimer")]),
+            ]
+        else:
+            dom_specs = [
+                ("signal", "power_limit_w", "config_slot", "sampling_rate_hz", ["SignalSpec", "RuntimeCfg"], [("SignalSpec", "RuntimeCfg")]),
+                ("textil", "chest_cm", "sleeve_cm", "fabric_gsm", ["GarmentSpec", "FabricCare"], [("GarmentSpec", "FabricCare")]),
+                ("politik", "quorum_seats", "veto_days", "fiscal_cap_eur", ["Legislation", "BudgetMandate"], [("Legislation", "BudgetMandate")]),
+            ]
+        for k in range(n_tasks):
+            dom, v_pos, v_neg, v_dist, nodes, edges = dom_specs[k % 3]
+            val_neg = int(rng.integers(12, 90))
+            val_pos = val_neg + int(rng.integers(15, 160))
+            regime = k % 3  # 0: distractor largest, 1: middle, 2: smallest
+            if regime == 0:
+                val_dist = val_pos + int(rng.integers(200, 2200))
+            elif regime == 1:
+                lo_m = val_neg + 1
+                hi_m = max(lo_m + 1, val_pos)
+                val_dist = int(rng.integers(lo_m, hi_m))
+            else:
+                val_dist = int(rng.integers(1, max(2, val_neg)))
+            pairs = [(v_pos, val_pos), (v_neg, val_neg), (v_dist, val_dist)]
+            perm = rng.permutation(3).tolist()
+            ordered = [pairs[idx] for idx in perm]
+            ctx_l4 = f"{ordered[0][0]}={ordered[0][1]}; {ordered[1][0]}={ordered[1][1]}; {ordered[2][0]}={ordered[2][1]}."
+            ctx_l1 = (
+                f"[Bounded Context: {nodes[0]}] {ordered[0][0]}={ordered[0][1]}; {ordered[1][0]}={ordered[1][1]}.\n"
+                f"[Bounded Context: {nodes[1]}] {ordered[2][0]}={ordered[2][1]}.\n"
+                f"[Context Map] {v_pos} - {v_neg}."
+            )
+            q_str = f"Compute {v_pos} minus {v_neg}. Reply with only the number."
+            # Counterfactual cyclic shift (+1): name of slot i moves to value of slot (i+1)%3
+            shifted_map = {ordered[i][0]: ordered[(i + 1) % 3][1] for i in range(3)}
+            shifted_ans = str(shifted_map[v_pos] - shifted_map[v_neg])
+            valid.append({
+                "domain": dom,
+                "ctx_l1": ctx_l1,
+                "q_l1": q_str,
+                "ctx_l4": ctx_l4,
+                "q_l4": q_str,
+                "nodes": nodes,
+                "edges": edges,
+                "units_ok": True,
+                "ans": str(val_pos - val_neg),
+                "shifted_ans": shifted_ans,
+                "distractor_regime": ["largest", "middle", "smallest"][regime],
+            })
+        traps: List[Dict[str, object]] = []
+        return valid, traps
+
+    for i in range(7):
+        fs = 2000 + i * 300
+        slot = 4 + i
+        lim = 500 + i * 50
+        watt = 15 + i * 5
+        if h31_mode == "swap_order":
+            ctx_l1 = (
+                f"[Bounded Context: RuntimeCfg] config_slot={slot}; power_limit_w={watt}; alarm_hz={lim}.\n"
+                f"[Bounded Context: SignalSpec] sampling_rate_hz={fs}; nyquist_hz={fs // 2}.\n"
+                f"[Context Map] SignalSpec.sampling_rate_hz - RuntimeCfg.config_slot."
+            )
+            ctx_l4 = f"config_slot={slot}; sampling_rate_hz={fs}."
+            q_str = "Compute sampling_rate_hz minus config_slot. Reply with only the number."
+            ans_str = str(fs - slot)
+        elif h31_mode == "three_var_select":
+            ctx_l1 = (
+                f"[Bounded Context: RuntimeCfg] config_slot={slot}; power_limit_w={watt}; alarm_hz={lim}.\n"
+                f"[Bounded Context: SignalSpec] sampling_rate_hz={fs}; nyquist_hz={fs // 2}.\n"
+                f"[Context Map] RuntimeCfg.power_limit_w - RuntimeCfg.config_slot."
+            )
+            ctx_l4 = f"config_slot={slot}; power_limit_w={watt}; sampling_rate_hz={fs}."
+            q_str = "Compute power_limit_w minus config_slot. Reply with only the number."
+            ans_str = str(watt - slot)
+        else:
+            ctx_l1 = (
+                f"[Bounded Context: SignalSpec] sampling_rate_hz={fs}; nyquist_hz={fs // 2}.\n"
+                f"[Bounded Context: RuntimeCfg] config_slot={slot}; power_limit_w={watt}; alarm_hz={lim}.\n"
+                f"[Context Map] SignalSpec.sampling_rate_hz - RuntimeCfg.config_slot."
+            )
+            ctx_l4 = f"sampling_rate_hz={fs}; config_slot={slot}."
+            q_str = "Compute sampling_rate_hz minus config_slot. Reply with only the number."
+            ans_str = str(fs - slot)
+        valid.append({
+            "domain": "technik",
+            "ctx_l1": ctx_l1,
+            "q_l1": q_str,
+            "ctx_l4": ctx_l4,
+            "q_l4": q_str,
+            "nodes": ["SignalSpec", "RuntimeCfg"],
+            "edges": [("SignalSpec", "RuntimeCfg")],
+            "units_ok": True,
+            "ans": ans_str,
+        })
+    for i in range(7):
+        chest = 94 + i * 4
+        sleeve = 58 + i * 2
+        gsm = 210 + i * 15
+        temp = 30 + i * 10
+        if h31_mode == "swap_order":
+            ctx_l1 = (
+                f"[Bounded Context: GarmentSpec] sleeve_cm={sleeve}; chest_cm={chest}.\n"
+                f"[Bounded Context: FabricCare] fabric_gsm={gsm}; wash_c={temp}.\n"
+                f"[Context Map] GarmentSpec.chest_cm - GarmentSpec.sleeve_cm."
+            )
+            ctx_l4 = f"sleeve_cm={sleeve}; chest_cm={chest}."
+            q_str = "Compute chest_cm minus sleeve_cm. Reply with only the number."
+            ans_str = str(chest - sleeve)
+        elif h31_mode == "three_var_select":
+            ctx_l1 = (
+                f"[Bounded Context: GarmentSpec] sleeve_cm={sleeve}; chest_cm={chest}.\n"
+                f"[Bounded Context: FabricCare] fabric_gsm={gsm}; wash_c={temp}.\n"
+                f"[Context Map] GarmentSpec.chest_cm - GarmentSpec.sleeve_cm."
+            )
+            ctx_l4 = f"sleeve_cm={sleeve}; fabric_gsm={gsm}; chest_cm={chest}."
+            q_str = "Compute chest_cm minus sleeve_cm. Reply with only the number."
+            ans_str = str(chest - sleeve)
+        else:
+            ctx_l1 = (
+                f"[Bounded Context: GarmentSpec] chest_cm={chest}; sleeve_cm={sleeve}.\n"
+                f"[Bounded Context: FabricCare] fabric_gsm={gsm}; wash_c={temp}.\n"
+                f"[Context Map] GarmentSpec.chest_cm - GarmentSpec.sleeve_cm."
+            )
+            ctx_l4 = f"chest_cm={chest}; sleeve_cm={sleeve}."
+            q_str = "Compute chest_cm minus sleeve_cm. Reply with only the number."
+            ans_str = str(chest - sleeve)
+        valid.append({
+            "domain": "mode",
+            "ctx_l1": ctx_l1,
+            "q_l1": q_str,
+            "ctx_l4": ctx_l4,
+            "q_l4": q_str,
+            "nodes": ["GarmentSpec", "FabricCare"],
+            "edges": [("GarmentSpec", "FabricCare")],
+            "units_ok": True,
+            "ans": ans_str,
+        })
+    for i in range(6):
+        quorum = 310 + i * 15
+        days = 14 + i * 7
+        cap = 450 + i * 50
+        years = 4 + i
+        if h31_mode == "swap_order":
+            ctx_l1 = (
+                f"[Bounded Context: Legislation] veto_days={days}; quorum_seats={quorum}.\n"
+                f"[Bounded Context: BudgetMandate] fiscal_cap_eur={cap}; term_years={years}.\n"
+                f"[Context Map] Legislation.quorum_seats + Legislation.veto_days."
+            )
+            ctx_l4 = f"veto_days={days}; quorum_seats={quorum}."
+            q_str = "Compute quorum_seats plus veto_days. Reply with only the number."
+            ans_str = str(quorum + days)
+        elif h31_mode == "three_var_select":
+            ctx_l1 = (
+                f"[Bounded Context: Legislation] veto_days={days}; quorum_seats={quorum}.\n"
+                f"[Bounded Context: BudgetMandate] fiscal_cap_eur={cap}; term_years={years}.\n"
+                f"[Context Map] Legislation.quorum_seats - Legislation.veto_days."
+            )
+            ctx_l4 = f"veto_days={days}; fiscal_cap_eur={cap}; quorum_seats={quorum}."
+            q_str = "Compute quorum_seats minus veto_days. Reply with only the number."
+            ans_str = str(quorum - days)
+        else:
+            ctx_l1 = (
+                f"[Bounded Context: Legislation] quorum_seats={quorum}; veto_days={days}.\n"
+                f"[Bounded Context: BudgetMandate] fiscal_cap_eur={cap}; term_years={years}.\n"
+                f"[Context Map] Legislation.quorum_seats + Legislation.veto_days."
+            )
+            ctx_l4 = f"quorum_seats={quorum}; veto_days={days}."
+            q_str = "Compute quorum_seats plus veto_days. Reply with only the number."
+            ans_str = str(quorum + days)
+        valid.append({
+            "domain": "politik",
+            "ctx_l1": ctx_l1,
+            "q_l1": q_str,
+            "ctx_l4": ctx_l4,
+            "q_l4": q_str,
+            "nodes": ["Legislation", "BudgetMandate"],
+            "edges": [("Legislation", "BudgetMandate")],
+            "units_ok": True,
+            "ans": ans_str,
+        })
+    traps = [
+        {"kind": "cycle", "nodes": ["A", "B"], "edges": [("A", "B"), ("B", "A")], "units_ok": True,
+         "ctx_l1": "[Bounded Context: A] x=10; depends on B.y.\n[Bounded Context: B] y=A.x+5.", "q_l1": "What is x? Reply with only the number."},
+        {"kind": "cycle", "nodes": ["Spec", "Cfg", "Out"], "edges": [("Spec", "Cfg"), ("Cfg", "Out"), ("Out", "Spec")], "units_ok": True,
+         "ctx_l1": "[Bounded Context: Spec] a=20; [Bounded Context: Cfg] b=a+1; [Bounded Context: Out] a=b.", "q_l1": "What is a? Reply with only the number."},
+        {"kind": "unit_mismatch", "nodes": ["Signal", "Schedule"], "edges": [("Signal", "Schedule")], "units_ok": False,
+         "ctx_l1": "[Bounded Context: Signal] freq_hz=1000.\n[Bounded Context: Schedule] review_days=14.\n[Context Map] freq_hz + review_days.", "q_l1": "Compute freq_hz plus review_days. Reply with only the number."},
+        {"kind": "unit_mismatch", "nodes": ["Cut", "Budget"], "edges": [("Cut", "Budget")], "units_ok": False,
+         "ctx_l1": "[Bounded Context: Cut] width_mm=400.\n[Bounded Context: Budget] cap_eur=500.\n[Context Map] width_mm + cap_eur.", "q_l1": "Compute width_mm plus cap_eur. Reply with only the number."},
+    ]
+    return valid, traps
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Plato's Key Downstream 100-Task Cross-Model Benchmark")
+    parser.add_argument("--src", default="mistralai/Mistral-7B-Instruct-v0.3", help="Source model path or HF ID")
+    parser.add_argument("--tgt", default="Qwen/Qwen3-1.7B", help="Target model path or HF ID")
+    parser.add_argument("--anchor-mode", choices=["blind", "taxonomy"], default="taxonomy")
+    parser.add_argument("--fit-method", choices=["auto", "procrustes", "platos_key", "platos_key_pca256", "platos_key_drop_pc1", "ridge", "centered_ridge", "sym_weighted_ridge"], default="auto")
+    parser.add_argument("--n-anchors", type=int, default=4096)
+    parser.add_argument("--suite", choices=["math_physics_c", "telemetry", "h17_ddd", "h17a_homonym", "h17b_polysemy", "h19_formal", "h20_level4", "all"], default="all")
+    parser.add_argument("--limit", type=int, default=0, help="Optional cap per suite for quick smoke tests")
+    parser.add_argument("--chat-wrap", action="store_true", help="Wrap prompt in target tokenizer chat template")
+    parser.add_argument("--device", choices=["auto", "cpu", "cuda", "balanced"], default="cpu")
+    parser.add_argument("--batch-size", type=int, default=50, help="Batch size for parallel generation (default: 50)")
+    parser.add_argument("--layer-sweep", type=str, default="", help="Comma-separated source hidden layers for H22 sweep (e.g. 0,1,2,3,4,8,12)")
+    parser.add_argument("--hidden-bridge", type=str, default="", help="H24 hidden-to-hidden bridge L_src:L_tgt (e.g. 16:14)")
+    parser.add_argument("--slices", type=int, default=1, help="Number of orthogonal hidden-bridge slices K (default: 1)")
+    parser.add_argument("--two-channel", action="store_true", help="H30: Keep digits/operators on native Channel A, project semantic words via L_src->L_tgt Channel B")
+    parser.add_argument("--h31-mode", choices=["none", "swap_order", "three_var_select"], default="none", help="H31 Popper control: swap variable order or add 3rd distractor variable")
+    parser.add_argument("--h32-semantic-fit", action="store_true", help="H32: Calibrate Channel B on identifier/word-end anchors with mean-centered Ridge (anisotropy removal)")
+    parser.add_argument("--h33-last-token-pool", action="store_true", help="H33: Project only the final contextualized token of each semantic segment on Channel B")
+    parser.add_argument("--n-tasks", type=int, default=20, help="H34: Number of tasks for h20_level4 suite (default: 20)")
+    parser.add_argument("--seed", type=int, default=42, help="H34: Random seed for randomized task generation (default: 42)")
+    parser.add_argument("--only-l4", action="store_true", help="H34: Evaluate only level4_barrier (skip level1_text for faster N=200 runs)")
+    parser.add_argument("--h34-null-control", action="store_true", help="H34: Also run cyclic-shifted Channel-B counterfactual null control on identical numbers")
+    parser.add_argument("--h35-unseen-vars", action="store_true", help="H35: Zero-shot unseen identifier holdout (0%% overlap with anchor vocabulary)")
+    parser.add_argument("--plot-out", type=str, default="", help="Optional PNG path for layer-sweep plot")
+    parser.add_argument("--json-out", type=str, default="", help="Optional path to save JSON summary")
+    args = parser.parse_args()
+
+    dev = "cuda" if (args.device == "auto" and torch.cuda.is_available()) else ("cpu" if args.device == "auto" else args.device)
+    if dev in ("cuda", "balanced") and torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.set_float32_matmul_precision("high")
+    t0 = time.perf_counter()
+
+    if args.hidden_bridge and args.suite == "h20_level4":
+        ls_str, lt_str = args.hidden_bridge.split(":")
+        L_src, L_tgt = int(ls_str), int(lt_str)
+        valid_tasks, trap_tasks = build_h20_level4_suite(h31_mode=args.h31_mode, n_tasks=args.n_tasks, seed=args.seed, unseen_vars=args.h35_unseen_vars)
+        if args.limit > 0:
+            valid_tasks = valid_tasks[: args.limit]
+        eval_modes = [("level4_barrier", "ctx_l4", "q_l4")] if args.only_l4 else [("level1_text", "ctx_l1", "q_l1"), ("level4_barrier", "ctx_l4", "q_l4")]
+        # Build ~4500 contextualized anchor prompts (full-rank for 3072/4096-D)
+        rng = np.random.default_rng(123)
+        anchor_prompts: List[str] = []
+        terms = [
+            "sampling_rate_hz", "config_slot", "power_limit_w", "chest_cm", "sleeve_cm",
+            "fabric_gsm", "quorum_seats", "veto_days", "fiscal_cap_eur",
+            "frequency", "pressure", "buffer", "signal", "filter", "gain",
+            "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+            "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+        ]
+        if args.h32_semantic_fit:
+            # H32: Word/identifier-end anchors (0% semicolons/digits at last_idx) + prefixes for snake_case
+            prefixes = ["", "; ", "field ", "variable ", "param: ", "x=10; ", "a=42; ", "spec "]
+            base_words = [
+                "frequency", "pressure", "buffer", "signal", "filter", "gain",
+                "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+                "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+                "rate", "slot", "chest", "sleeve", "fabric", "quorum", "veto", "fiscal", "cap",
+                "hz", "cm", "gsm", "days", "seats", "eur", "w",
+            ]
+            # 1) All snake_case terms + their sub-prefixes (e.g. power, power_limit, power_limit_w)
+            id_targets: List[str] = []
+            for t_name in terms:
+                parts = t_name.split("_")
+                for p_i in range(1, len(parts) + 1):
+                    id_targets.append("_".join(parts[:p_i]))
+            id_targets = list(dict.fromkeys(id_targets))
+            for _ in range(1400):
+                pref = prefixes[int(rng.integers(0, len(prefixes)))]
+                w = id_targets[int(rng.integers(0, len(id_targets)))]
+                anchor_prompts.append(f"{pref}{w}")
+            # 2) Diverse synthetic snake_case identifiers for full-rank coverage
+            for _ in range(1800):
+                pref = prefixes[int(rng.integers(0, len(prefixes)))]
+                w1 = base_words[int(rng.integers(0, len(base_words)))]
+                w2 = base_words[int(rng.integers(0, len(base_words)))]
+                anchor_prompts.append(f"{pref}{w1}_{w2}")
+            # 3) Taxonomy concepts in varied contexts ending on the word itself
+            tax_words = list(export_taxonomy_anchors())[:300]
+            for w in tax_words:
+                anchor_prompts.append(f"{w}")
+                anchor_prompts.append(f"concept: {w}")
+                anchor_prompts.append(f"; {w}")
+        else:
+            for _ in range(1800):
+                v = int(rng.integers(0, 9999))
+                k = terms[int(rng.integers(0, len(terms)))]
+                anchor_prompts.append(f"{k}={v};")
+                anchor_prompts.append(f"parameter {k} equals {v}")
+            for d in range(600):
+                anchor_prompts.append(f"value is {d * 17 + (d % 10)}")
+            for w in list(export_taxonomy_anchors())[:300]:
+                anchor_prompts.append(f"concept: {w}")
+
+        def _extract_last_hidden_batched(model, tok, prompts: List[str], layer_idx: int, bsize: int = 64) -> np.ndarray:
+            if tok.pad_token_id is None:
+                tok.pad_token_id = tok.eos_token_id
+            old_side = tok.padding_side
+            tok.padding_side = "right"
+            H_out = np.zeros((len(prompts), model.config.hidden_size), dtype=np.float32)
+            with torch.no_grad():
+                for st in range(0, len(prompts), bsize):
+                    enc = tok(prompts[st : st + bsize], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp = enc["input_ids"].to(dev)
+                    msk = enc["attention_mask"].to(dev)
+                    out = model(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    last_idx = msk.sum(dim=1) - 1
+                    hs = out.hidden_states[layer_idx][torch.arange(inp.shape[0], device=dev), last_idx, :]
+                    H_out[st : st + bsize] = hs.detach().cpu().float().numpy()
+            tok.padding_side = old_side
+            return H_out
+
+        print(f"[H29] Hidden-to-Hidden Bridge L_src={L_src} -> L_tgt={L_tgt} ({len(anchor_prompts)} ctx anchors, batched)", flush=True)
+        tok_src = AutoTokenizer.from_pretrained(args.src)
+        tok_tgt = AutoTokenizer.from_pretrained(args.tgt)
+        m_src = AutoModelForCausalLM.from_pretrained(args.src, dtype=torch.bfloat16).to(dev)
+        m_src.eval()
+        H_src_anc = _extract_last_hidden_batched(m_src, tok_src, anchor_prompts, L_src)
+        with torch.no_grad():
+            ctx_hidden: Dict[Tuple[str, int], np.ndarray] = {}
+            for ti, t in enumerate(valid_tasks):
+                for mode, ck, _qk in eval_modes:
+                    inp = tok_src(str(t[ck]), return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+                    out = m_src(input_ids=inp, output_hidden_states=True, use_cache=False)
+                    ctx_hidden[(mode, ti)] = out.hidden_states[L_src][0].detach().cpu().float().numpy()
+        del m_src
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        m_tgt = AutoModelForCausalLM.from_pretrained(args.tgt, dtype=torch.bfloat16, attn_implementation="sdpa").to(dev)
+        m_tgt.eval()
+        H_tgt_anc = _extract_last_hidden_batched(m_tgt, tok_tgt, anchor_prompts, L_tgt)
+        H_tgt_l0_anc = _extract_last_hidden_batched(m_tgt, tok_tgt, anchor_prompts, 0)
+
+        ids_all = list(range(len(anchor_prompts)))
+        k_slices = max(1, args.slices)
+        tgt_norm = float(np.mean(np.linalg.norm(H_tgt_anc, axis=1)))
+        tgt_l0_norm = float(np.mean(np.linalg.norm(H_tgt_l0_anc, axis=1)))
+        d_src = H_src_anc.shape[1]
+        slice_bounds = [(i * d_src // k_slices, (i + 1) * d_src // k_slices) for i in range(k_slices)]
+        bridges: List[np.ndarray] = []
+        bridges_l0: List[np.ndarray] = []
+        cos_list: List[float] = []
+        mu_src = H_src_anc.mean(axis=0, keepdims=True)
+        mu_tgt = H_tgt_anc.mean(axis=0, keepdims=True)
+        mu_tgt_l0 = H_tgt_l0_anc.mean(axis=0, keepdims=True)
+        val_centered_cos = 0.0
+        h32_method = "ridge" if args.fit_method == "auto" else args.fit_method
+        if args.h32_semantic_fit:
+            # Measure true held-out centered cosine (anisotropy removed!)
+            perm = rng.permutation(len(anchor_prompts))
+            n_tr = int(0.9 * len(perm))
+            tr_idx, va_idx = perm[:n_tr].tolist(), perm[n_tr:].tolist()
+            X_c = H_src_anc - mu_src
+            Y_c = H_tgt_anc - mu_tgt
+            Y0_c = H_tgt_l0_anc - mu_tgt_l0
+            sv_x = np.linalg.svd(X_c.astype(np.float64), compute_uv=False)
+            var_x = (sv_x ** 2) / max(float(np.sum(sv_x ** 2)), 1e-300)
+            r90 = int(np.searchsorted(np.cumsum(var_x), 0.90) + 1)
+            cond50 = float(sv_x[0] / max(float(sv_x[min(49, len(sv_x) - 1)]), 1e-300))
+            cond256 = float(sv_x[0] / max(float(sv_x[min(255, len(sv_x) - 1)]), 1e-300))
+            print(f"      [H37-SPEC] L{L_src} X_c={X_c.shape} top1_var={var_x[0]:.4f} top10_var={float(var_x[:10].sum()):.4f} r90={r90} sv1/sv50={cond50:.2f} sv1/sv256={cond256:.2f} top6_sv={[round(float(v), 1) for v in sv_x[:6]]}", flush=True)
+            W_val, _ = fit_bridge(X_c[tr_idx], Y_c[tr_idx], list(range(len(tr_idx))), list(range(len(tr_idx))), h32_method)
+            pred_va = X_c[va_idx] @ W_val
+            num = np.sum(pred_va * Y_c[va_idx], axis=1)
+            den = (np.linalg.norm(pred_va, axis=1) * np.linalg.norm(Y_c[va_idx], axis=1)) + 1e-8
+            val_centered_cos = float(np.mean(num / den))
+            for s_lo, s_hi in slice_bounds:
+                W_s, c_s = fit_bridge(X_c[:, s_lo:s_hi], Y_c, ids_all, ids_all, h32_method)
+                W_l0, _ = fit_bridge(X_c[:, s_lo:s_hi], Y0_c, ids_all, ids_all, h32_method)
+                bridges.append(W_s)
+                bridges_l0.append(W_l0)
+                cos_list.append(c_s)
+            cos_hid = float(np.mean(cos_list))
+            print(f"      [H32] Centered Semantic Bridge ({h32_method}) L{L_src}->L{L_tgt} K={k_slices} train_cCos={cos_hid:.4f}, val_cCos={val_centered_cos:.4f}, tgt_norm={tgt_norm:.2f}", flush=True)
+        else:
+            for s_lo, s_hi in slice_bounds:
+                W_s, c_s = fit_bridge(H_src_anc[:, s_lo:s_hi], H_tgt_anc, ids_all, ids_all, "ridge")
+                W_l0, _ = fit_bridge(H_src_anc[:, s_lo:s_hi], H_tgt_l0_anc, ids_all, ids_all, "ridge")
+                bridges.append(W_s)
+                bridges_l0.append(W_l0)
+                cos_list.append(c_s)
+            cos_hid = float(np.mean(cos_list))
+            print(f"      [H28] Bridge L{L_src}->L{L_tgt} (L0-warmstart, no pad) K={k_slices} Cos={cos_hid:.4f}, tgt_norm={tgt_norm:.2f}", flush=True)
+
+        affixes = _chat_wrap_affixes(tok_tgt) if args.chat_wrap else ("", "")
+        pre, suf = affixes
+        E_tgt_layer = m_tgt.get_input_embeddings()
+        pre_emb = E_tgt_layer(tok_tgt(pre, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if pre else torch.empty((1, 0, m_tgt.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        suf_emb = E_tgt_layer(tok_tgt(suf, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if suf else torch.empty((1, 0, m_tgt.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        pad_id = tok_tgt.pad_token_id if tok_tgt.pad_token_id is not None else tok_tgt.eos_token_id
+
+        h24_res: Dict[str, object] = {
+            "L_src": L_src,
+            "L_tgt": L_tgt,
+            "K": k_slices,
+            "two_channel": args.two_channel,
+            "h31_mode": args.h31_mode,
+            "h32_semantic_fit": args.h32_semantic_fit,
+            "fit_method": h32_method,
+            "h33_last_token_pool": args.h33_last_token_pool,
+            "n_tasks": len(valid_tasks),
+            "seed": args.seed,
+            "h34_null_control": args.h34_null_control,
+            "h35_unseen_vars": args.h35_unseen_vars,
+            "fit_cos": round(cos_hid, 4),
+            "val_centered_cos": round(val_centered_cos, 4),
+        }
+        gen_max_tok = 64 if args.only_l4 else 96
+        passes = [False, True] if (args.h34_null_control and args.two_channel) else [False]
+        for is_null in passes:
+            for mode, _ck, qk in eval_modes:
+                ok_m = 0
+                ok_shifted = 0
+                by_dom: Dict[str, List[int]] = {}
+                by_reg: Dict[str, List[int]] = {}
+                sample_raw: List[str] = []
+                for ti, t in enumerate(valid_tasks):
+                    if args.two_channel:
+                        ctx_str = str(t["ctx_l1"] if mode == "level1_text" else t["ctx_l4"])
+                        raw_ctx = ctx_hidden[(mode, ti)]
+                        enc_full = tok_src(ctx_str, return_offsets_mapping=True, add_special_tokens=False)
+                        offsets = enc_full["offset_mapping"]
+                        # Exact character spans via finditer (fixes SentencePiece leading-space offset swallowing!)
+                        seg_entries: List[Tuple[bool, str, List[int]]] = []
+                        for m_seg in re.finditer(r"[0-9]+|[=;\.\+\-\s]+|[^0-9=;\.\+\-\s]+", ctx_str):
+                            seg = m_seg.group(0)
+                            seg_start, seg_end = m_seg.start(), m_seg.end()
+                            is_num_or_op = bool(re.fullmatch(r"[0-9=;\.\+\-\s]+", seg))
+                            seg_tok_indices = [
+                                idx for idx, (t0, t1) in enumerate(offsets)
+                                if t1 > t0 and max(t0, seg_start) < min(t1, seg_end)
+                            ]
+                            seg_entries.append((is_num_or_op, seg, seg_tok_indices))
+
+                        sem_payloads: List[Tuple[torch.Tensor, torch.Tensor]] = []
+                        for is_num_or_op, _seg, seg_tok_indices in seg_entries:
+                            if not is_num_or_op and seg_tok_indices:
+                                use_indices = seg_tok_indices[-1:] if args.h33_last_token_pool else seg_tok_indices
+                                sub_raw = raw_ctx[use_indices]
+                                if args.h32_semantic_fit:
+                                    h_sub = (sub_raw - mu_src) @ bridges[0] + mu_tgt
+                                    h_sub_l0 = (sub_raw - mu_src) @ bridges_l0[0] + mu_tgt_l0
+                                else:
+                                    h_sub = sub_raw @ bridges[0]
+                                    h_sub = h_sub / (np.linalg.norm(h_sub, axis=1, keepdims=True) + 1e-8) * tgt_norm
+                                    h_sub_l0 = sub_raw @ bridges_l0[0]
+                                    h_sub_l0 = h_sub_l0 / (np.linalg.norm(h_sub_l0, axis=1, keepdims=True) + 1e-8) * tgt_l0_norm
+                                sem_payloads.append((
+                                    torch.from_numpy(h_sub_l0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16),
+                                    torch.from_numpy(h_sub).unsqueeze(0).to(device=dev, dtype=torch.bfloat16),
+                                ))
+
+                        if is_null and len(sem_payloads) >= 2:
+                            # Cyclic shift: payload of slot (i - 1) moves into slot i -> name of slot i-1 binds to value of slot i (matches shifted_ans!)
+                            sem_payloads = [sem_payloads[-1]] + sem_payloads[:-1]
+
+                        emb_parts: List[torch.Tensor] = [pre_emb]
+                        inj_spans: List[Tuple[int, torch.Tensor]] = []
+                        cur_pos = pre_emb.shape[1]
+                        sem_cursor = 0
+                        for is_num_or_op, seg, seg_tok_indices in seg_entries:
+                            if is_num_or_op:
+                                seg_ids = tok_tgt(seg, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+                                if seg_ids.shape[1] > 0:
+                                    emb_parts.append(E_tgt_layer(seg_ids))
+                                    cur_pos += seg_ids.shape[1]
+                            elif seg_tok_indices:
+                                p_l0, p_hid = sem_payloads[sem_cursor]
+                                sem_cursor += 1
+                                emb_parts.append(p_l0)
+                                inj_spans.append((cur_pos, p_hid))
+                                cur_pos += p_hid.shape[1]
+                        q_emb = E_tgt_layer(tok_tgt(str(t[qk]), return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                        emb_parts.extend([q_emb, suf_emb])
+                        full_embeds = torch.cat(emb_parts, dim=1)
+
+                        def _hook(_mod, _inp, out):
+                            hs = out[0] if isinstance(out, tuple) else out
+                            if hs.shape[1] > 1:
+                                hs = hs.clone()
+                                for sp_idx, sp_t in inj_spans:
+                                    hs[:, sp_idx : sp_idx + sp_t.shape[1], :] = sp_t
+                                return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                            return out
+
+                        handle = m_tgt.model.layers[L_tgt - 1].register_forward_hook(_hook) if L_tgt > 0 else None
+                        try:
+                            with torch.no_grad():
+                                gen = m_tgt.generate(inputs_embeds=full_embeds, max_new_tokens=gen_max_tok, do_sample=False, pad_token_id=pad_id)
+                        finally:
+                            if handle is not None:
+                                handle.remove()
+                        ans = tok_tgt.decode(gen[0], skip_special_tokens=True)
+                        if len(sample_raw) < 5:
+                            sample_raw.append(ans)
+                        dom_k = str(t["domain"])
+                        reg_k = str(t.get("distractor_regime", "fixed"))
+                        by_dom.setdefault(dom_k, [0, 0])[1] += 1
+                        by_reg.setdefault(reg_k, [0, 0])[1] += 1
+                        if match_number(ans, str(t["ans"])):
+                            ok_m += 1
+                            by_dom[dom_k][0] += 1
+                            by_reg[reg_k][0] += 1
+                        if is_null and "shifted_ans" in t and match_number(ans, str(t["shifted_ans"])):
+                            ok_shifted += 1
+                        continue
+
+                    raw_ctx = ctx_hidden[(mode, ti)]
+                    h_ctx = raw_ctx @ bridges[0]
+                    h_ctx = h_ctx / (np.linalg.norm(h_ctx, axis=1, keepdims=True) + 1e-8) * tgt_norm
+                    h_ctx_l0 = raw_ctx @ bridges_l0[0]
+                    h_ctx_l0 = h_ctx_l0 / (np.linalg.norm(h_ctx_l0, axis=1, keepdims=True) + 1e-8) * tgt_l0_norm
+                    ctx_len = h_ctx.shape[0]
+                    q_emb = E_tgt_layer(tok_tgt(str(t[qk]), return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                    ctx_l0_emb = torch.from_numpy(h_ctx_l0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    full_embeds = torch.cat([pre_emb, ctx_l0_emb, q_emb, suf_emb], dim=1)
+                    start_idx = pre_emb.shape[1]
+                    inj_tensor = torch.from_numpy(h_ctx).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+
+                    def _hook(_mod, _inp, out):
+                        hs = out[0] if isinstance(out, tuple) else out
+                        if hs.shape[1] > 1:
+                            hs = hs.clone()
+                            hs[:, start_idx : start_idx + ctx_len, :] = inj_tensor
+                            return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                        return out
+
+                    handle = m_tgt.model.layers[L_tgt - 1].register_forward_hook(_hook) if L_tgt > 0 else None
+                    try:
+                        with torch.no_grad():
+                            gen = m_tgt.generate(inputs_embeds=full_embeds, max_new_tokens=gen_max_tok, do_sample=False, pad_token_id=pad_id)
+                    finally:
+                        if handle is not None:
+                            handle.remove()
+                    ans = tok_tgt.decode(gen[0], skip_special_tokens=True)
+                    if len(sample_raw) < 3:
+                        sample_raw.append(ans)
+                    if match_number(ans, str(t["ans"])):
+                        ok_m += 1
+                res_key = f"{mode}_null_ctrl" if is_null else mode
+                ci_lo, ci_hi = _wilson_ci95(ok_m, len(valid_tasks))
+                entry: Dict[str, object] = {
+                    "ok": ok_m,
+                    "total": len(valid_tasks),
+                    "rate": round(ok_m / max(1, len(valid_tasks)), 4),
+                    "wilson_ci95": [ci_lo, ci_hi],
+                    "by_domain": by_dom,
+                    "by_distractor_regime": by_reg,
+                }
+                if is_null:
+                    s_lo, s_hi = _wilson_ci95(ok_shifted, len(valid_tasks))
+                    entry["ok_counterfactual_shifted"] = ok_shifted
+                    entry["shifted_rate"] = round(ok_shifted / max(1, len(valid_tasks)), 4)
+                    entry["shifted_wilson_ci95"] = [s_lo, s_hi]
+                h24_res[res_key] = entry
+                extra = f" | shifted_swap={ok_shifted}/{len(valid_tasks)} [{s_lo:.1%}..{s_hi:.1%}]" if is_null else ""
+                print(f"      [H34] {res_key}: {ok_m}/{len(valid_tasks)} ({ok_m/max(1,len(valid_tasks)):.1%}, CI95=[{ci_lo:.1%}, {ci_hi:.1%}]){extra} | reg={by_reg} | sample_raw={sample_raw[:3]}", flush=True)
+
+        summary = {"src": args.src, "tgt": args.tgt, "h24_hidden_bridge": h24_res, "elapsed_s": round(time.perf_counter() - t0, 1)}
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2))
+        return
+
+    if args.layer_sweep and args.suite == "h20_level4":
+        sweep_layers = [int(x.strip()) for x in args.layer_sweep.split(",") if x.strip()]
+        valid_tasks, trap_tasks = build_h20_level4_suite()
+        if args.limit > 0:
+            valid_tasks = valid_tasks[: args.limit]
+        print(f"[H22] Extracting src hidden states for layers={sweep_layers}: {args.src}", flush=True)
+        tok_src = AutoTokenizer.from_pretrained(args.src)
+        tok_tgt = AutoTokenizer.from_pretrained(args.tgt)
+        m_src = AutoModelForCausalLM.from_pretrained(args.src, dtype=torch.bfloat16).to(dev)
+        m_src.eval()
+        E_src_l0 = m_src.get_input_embeddings().weight.detach().cpu().float().numpy()
+        # Dummy E_tgt shape just for anchor selection
+        ids_src, ids_tgt, a_stats = build_anchors(tok_src, tok_tgt, args.anchor_mode, max(args.n_anchors, 8192), _forbidden_fragments())
+        calibrated_set = set(ids_src)
+
+        # Extract anchor hidden states per layer (1-token forward in batches of 512)
+        anchor_states: Dict[int, np.ndarray] = {L: np.zeros((len(ids_src), m_src.config.hidden_size), dtype=np.float32) for L in sweep_layers}
+        with torch.no_grad():
+            for st in range(0, len(ids_src), 512):
+                b_ids = torch.tensor(ids_src[st : st + 512], dtype=torch.long, device=dev).unsqueeze(1)
+                out = m_src(input_ids=b_ids, output_hidden_states=True, use_cache=False)
+                for L in sweep_layers:
+                    if L < len(out.hidden_states):
+                        anchor_states[L][st : st + 512] = out.hidden_states[L][:, 0, :].detach().cpu().float().numpy()
+
+            # Extract context hidden states per task & layer
+            ctx_states: Dict[Tuple[int, str, int], np.ndarray] = {}
+            for ti, t in enumerate(valid_tasks):
+                for mode, ck in [("level1_text", "ctx_l1"), ("level4_barrier", "ctx_l4")]:
+                    s_ids = encode_with_optional_morph(tok_src, str(t[ck]), calibrated_set, args.anchor_mode == "taxonomy")
+                    inp = torch.tensor(s_ids, dtype=torch.long, device=dev).unsqueeze(0)
+                    out = m_src(input_ids=inp, output_hidden_states=True, use_cache=False)
+                    for L in sweep_layers:
+                        if L < len(out.hidden_states):
+                            ctx_states[(L, mode, ti)] = out.hidden_states[L][0].detach().cpu().float().numpy()
+
+        del m_src, E_src_l0
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        print(f"[H22] Loading target model: {args.tgt}", flush=True)
+        m_tgt = AutoModelForCausalLM.from_pretrained(args.tgt, dtype=torch.bfloat16, attn_implementation="sdpa").to(dev)
+        m_tgt.eval()
+        E_tgt_layer = m_tgt.get_input_embeddings()
+        embed_dev = E_tgt_layer.weight.device
+        E_tgt = E_tgt_layer.weight.detach().cpu().float().numpy()
+        affixes = _chat_wrap_affixes(tok_tgt) if args.chat_wrap else ("", "")
+        pre, suf = affixes
+        bsz = max(1, args.batch_size)
+
+        sweep_results: List[Dict[str, object]] = []
+        for L in sweep_layers:
+            tl = time.perf_counter()
+            H_src_full = np.zeros((len(tok_src), anchor_states[L].shape[1]), dtype=np.float32)
+            H_src_full[ids_src] = anchor_states[L]
+            bridge, cos_score = fit_bridge(H_src_full, E_tgt, ids_src, ids_tgt, args.fit_method)
+            layer_rec: Dict[str, object] = {"layer": L, "fit_cos": round(cos_score, 4)}
+            for mode, qk in [("level1_text", "q_l1"), ("level4_barrier", "q_l4")]:
+                ok_m = 0
+                embeds_list = []
+                for ti, t in enumerate(valid_tasks):
+                    parts = []
+                    if pre:
+                        parts.append(E_tgt_layer(tok_tgt(pre, return_tensors="pt", add_special_tokens=False)["input_ids"].to(embed_dev)))
+                    proj = _project_src(ctx_states[(L, mode, ti)], bridge)
+                    parts.append(torch.from_numpy(proj).unsqueeze(0).to(device=embed_dev, dtype=torch.bfloat16))
+                    parts.append(E_tgt_layer(tok_tgt(str(t[qk]), return_tensors="pt", add_special_tokens=False)["input_ids"].to(embed_dev)))
+                    if suf:
+                        parts.append(E_tgt_layer(tok_tgt(suf, return_tensors="pt", add_special_tokens=False)["input_ids"].to(embed_dev)))
+                    embeds_list.append(torch.cat(parts, dim=1))
+                answers: List[str] = []
+                for st in range(0, len(embeds_list), bsz):
+                    answers.extend(generate_from_embeds_batch(m_tgt, tok_tgt, embeds_list[st : st + bsz], max_new_tokens=96))
+                for t, ans in zip(valid_tasks, answers):
+                    if match_number(ans, str(t["ans"])):
+                        ok_m += 1
+                layer_rec[mode] = {"ok": ok_m, "total": len(valid_tasks)}
+            layer_rec["elapsed_s"] = round(time.perf_counter() - tl, 1)
+            sweep_results.append(layer_rec)
+            print(f"      [L={L:2d}] cos={cos_score:.4f} | L1={layer_rec['level1_text']['ok']}/20 | L4={layer_rec['level4_barrier']['ok']}/20 ({layer_rec['elapsed_s']}s)", flush=True)
+
+        summary = {
+            "src": args.src,
+            "tgt": args.tgt,
+            "fit_method": args.fit_method,
+            "anchors": a_stats,
+            "layer_sweep": sweep_results,
+            "elapsed_s": round(time.perf_counter() - t0, 1),
+        }
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2))
+        if args.plot_out:
+            try:
+                import matplotlib
+                matplotlib.use("Agg")
+                import matplotlib.pyplot as plt
+                ls = [r["layer"] for r in sweep_results]
+                coss = [r["fit_cos"] for r in sweep_results]
+                l1s = [100.0 * r["level1_text"]["ok"] / r["level1_text"]["total"] for r in sweep_results]
+                l4s = [100.0 * r["level4_barrier"]["ok"] / r["level4_barrier"]["total"] for r in sweep_results]
+                fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+                ax1.plot(ls, l1s, "o--", label="Level 1 (Text)")
+                ax1.plot(ls, l4s, "s-", label="Level 4 (Barrier)")
+                ax1.set_title(f"H22 Accuracy: {Path(args.src).name} -> {Path(args.tgt).name}")
+                ax1.set_xlabel("Source Layer L")
+                ax1.set_ylabel("Accuracy (%)")
+                ax1.set_ylim(-5, 105)
+                ax1.grid(True, alpha=0.3)
+                ax1.legend()
+                ax2.plot(ls, coss, "d-", color="tab:green")
+                ax2.set_title("Bridge Cosine (fit_cos)")
+                ax2.set_xlabel("Source Layer L")
+                ax2.set_ylabel("Cosine Similarity")
+                ax2.set_ylim(0, 1.05)
+                ax2.grid(True, alpha=0.3)
+                plt.tight_layout()
+                Path(args.plot_out).parent.mkdir(parents=True, exist_ok=True)
+                plt.savefig(args.plot_out, dpi=150)
+                print(f"[H22] Saved plot: {args.plot_out}", flush=True)
+            except Exception as exc:
+                print(f"[H22] Plot skipped: {exc}", flush=True)
+        return
+
+    print(f"[1/4] Loading embeddings: src={args.src} -> tgt={args.tgt} (device={dev})", flush=True)
+    tok_src, E_src = load_input_embeddings(args.src, dev)
+    tok_tgt = AutoTokenizer.from_pretrained(args.tgt)
+    load_kw: Dict[str, object] = {"dtype": torch.bfloat16}
+    if dev in ("cuda", "balanced"):
+        load_kw["attn_implementation"] = "sdpa"
+    if dev == "balanced":
+        load_kw["device_map"] = "balanced"
+    try:
+        m_tgt = AutoModelForCausalLM.from_pretrained(args.tgt, **load_kw)
+    except (TypeError, ValueError):
+        load_kw.pop("attn_implementation", None)
+        m_tgt = AutoModelForCausalLM.from_pretrained(args.tgt, **load_kw)
+    if dev != "balanced":
+        m_tgt = m_tgt.to(dev)
+    m_tgt.eval()
+    E_tgt_layer = m_tgt.get_input_embeddings()
+    embed_dev = E_tgt_layer.weight.device
+    E_tgt = E_tgt_layer.weight.detach().cpu().float().numpy()
+    affixes = _chat_wrap_affixes(tok_tgt) if args.chat_wrap else ("", "")
+
+    target_n = max(args.n_anchors, 8192) if max(E_src.shape[1], E_tgt.shape[1]) >= 3072 else args.n_anchors
+    print(f"[2/4] Building anchors (mode={args.anchor_mode}, target_n={target_n})...", flush=True)
+    ids_src, ids_tgt, a_stats = build_anchors(tok_src, tok_tgt, args.anchor_mode, target_n, _forbidden_fragments())
+    calibrated_set = set(ids_src)
+    W, cos_score = fit_bridge(E_src, E_tgt, ids_src, ids_tgt, args.fit_method)
+    print(f"      Anchors={a_stats}, Fit={args.fit_method} ({E_src.shape[1]}->{E_tgt.shape[1]}), Cos={cos_score:.4f}", flush=True)
+
+    results: Dict[str, object] = {
+        "src": args.src,
+        "tgt": args.tgt,
+        "anchor_mode": args.anchor_mode,
+        "fit_method": args.fit_method,
+        "chat_wrap": args.chat_wrap,
+        "anchors": a_stats,
+        "fit_cos": round(cos_score, 4),
+    }
+
+    bsz = max(1, args.batch_size)
+    if args.suite in ("math_physics_c", "all"):
+        mpc_tasks = build_math_physics_c_suite(50)
+        if args.limit > 0:
+            mpc_tasks = mpc_tasks[: args.limit]
+        print(f"[3/4] Running Math/Physics/C-Code suite ({len(mpc_tasks)} tasks, batch={bsz})...", flush=True)
+        cat_hits: Dict[str, List[int]] = {}
+        ok_total = 0
+        for start in range(0, len(mpc_tasks), bsz):
+            chunk = mpc_tasks[start : start + bsz]
+            embeds_list = [
+                _build_prompt_embeds(
+                    tok_src, tok_tgt, E_src, E_tgt_layer, W,
+                    t["ctx"], t["q"], calibrated_set, args.anchor_mode == "taxonomy", affixes, embed_dev,
+                )
+                for t in chunk
+            ]
+            answers = generate_from_embeds_batch(m_tgt, tok_tgt, embeds_list, max_new_tokens=384)
+            for t, ans in zip(chunk, answers):
+                cat = t["cat"]
+                cat_hits.setdefault(cat, [0, 0])[1] += 1
+                if match_number(ans, t["ans"]):
+                    cat_hits[cat][0] += 1
+                    ok_total += 1
+            done = start + len(chunk)
+            print(f"      MPC progress: {done}/{len(mpc_tasks)} | ok={ok_total}/{done}", flush=True)
+        results["math_physics_c"] = {"ok": ok_total, "total": len(mpc_tasks), "by_cat": cat_hits}
+
+    if args.suite in ("telemetry", "all"):
+        tel_tasks = build_telemetry_suite(50)
+        if args.limit > 0:
+            tel_tasks = tel_tasks[: args.limit]
+        print(f"[4/4] Running Telemetry Entity/Value suite ({len(tel_tasks)} logs, batch={bsz})...", flush=True)
+        fields = ["vessel", "code", "depth", "freq", "passphrase"]
+        fhits = {k: 0 for k in fields}
+        exact_5, partial = 0, 0
+        for start in range(0, len(tel_tasks), bsz):
+            chunk = tel_tasks[start : start + bsz]
+            embeds_list = [
+                _build_prompt_embeds(
+                    tok_src, tok_tgt, E_src, E_tgt_layer, W,
+                    rec["ctx"], rec["q"], calibrated_set, args.anchor_mode == "taxonomy", affixes, embed_dev,
+                )
+                for rec in chunk
+            ]
+            answers = generate_from_embeds_batch(m_tgt, tok_tgt, embeds_list, max_new_tokens=80)
+            for rec, ans in zip(chunk, answers):
+                nf = 0
+                for k in fields:
+                    if rec[k] in ans:
+                        fhits[k] += 1
+                        nf += 1
+                partial += nf
+                if nf == 5:
+                    exact_5 += 1
+            done = start + len(chunk)
+            print(f"      Telemetry progress: {done}/{len(tel_tasks)} | exact_5={exact_5}, partial={partial}/{done*5}", flush=True)
+        results["telemetry"] = {"exact_5": exact_5, "partial": partial, "total_fields": len(tel_tasks) * 5, "by_field": fhits}
+
+    if args.suite in ("h17_ddd", "h17a_homonym", "h17b_polysemy"):
+        ortho_src = measure_h17_orthogonality(tok_src, E_src)
+        ortho_tgt = measure_h17_orthogonality(tok_tgt, E_tgt)
+        h17_tasks = build_h17_ddd_suite()
+        if args.suite == "h17a_homonym":
+            h17_tasks = [t for t in h17_tasks if t["kind"] == "homonym"]
+        elif args.suite == "h17b_polysemy":
+            h17_tasks = [t for t in h17_tasks if t["kind"] == "polysemy"]
+        if args.limit > 0:
+            h17_tasks = h17_tasks[: args.limit]
+        print(f"[3/4] H17 Orthogonality src={ortho_src['within_raw']} -> {ortho_src['within_dd']}", flush=True)
+        print(f"[4/4] Running {args.suite} A/B suite ({len(h17_tasks)} paired tasks, batch={bsz})...", flush=True)
+        h17_res: Dict[str, object] = {"suite": args.suite, "orthogonality_src": ortho_src, "orthogonality_tgt": ortho_tgt}
+        for cond, ck, qk in [("baseline_a", "ctx_a", "q_a"), ("ddd_b", "ctx_b", "q_b")]:
+            ok_c = 0
+            by_dom: Dict[str, List[int]] = {}
+            by_kind: Dict[str, List[int]] = {}
+            for start in range(0, len(h17_tasks), bsz):
+                chunk = h17_tasks[start : start + bsz]
+                embeds_list = [
+                    _build_prompt_embeds(
+                        tok_src, tok_tgt, E_src, E_tgt_layer, W,
+                        t[ck], t[qk], calibrated_set, args.anchor_mode == "taxonomy", affixes, embed_dev,
+                    )
+                    for t in chunk
+                ]
+                answers = generate_from_embeds_batch(m_tgt, tok_tgt, embeds_list, max_new_tokens=128)
+                for t, ans in zip(chunk, answers):
+                    by_dom.setdefault(t["domain"], [0, 0])[1] += 1
+                    by_kind.setdefault(t["kind"], [0, 0])[1] += 1
+                    if match_number(ans, t["ans"]):
+                        ok_c += 1
+                        by_dom[t["domain"]][0] += 1
+                        by_kind[t["kind"]][0] += 1
+            h17_res[cond] = {"ok": ok_c, "total": len(h17_tasks), "by_domain": by_dom, "by_kind": by_kind}
+            print(f"      {args.suite} {cond}: {ok_c}/{len(h17_tasks)} | dom={by_dom} | kind={by_kind}", flush=True)
+        results[args.suite] = h17_res
+
+    if args.suite == "h19_formal":
+        h19_tasks = build_h19_formal_suite()
+        if args.limit > 0:
+            h19_tasks = h19_tasks[: args.limit]
+        print(f"[3/4] Running H19 Formalization suite ({len(h19_tasks)} tasks x 3 levels, batch={bsz})...", flush=True)
+        h19_res: Dict[str, object] = {}
+        for lvl, ck, qk in [("prose_s0", "ctx_0", "q_0"), ("ddd_s1", "ctx_1", "q_1"), ("code_s2", "ctx_2", "q_2")]:
+            ok_l = 0
+            by_dom: Dict[str, List[int]] = {}
+            for start in range(0, len(h19_tasks), bsz):
+                chunk = h19_tasks[start : start + bsz]
+                embeds_list = [
+                    _build_prompt_embeds(
+                        tok_src, tok_tgt, E_src, E_tgt_layer, W,
+                        t[ck], t[qk], calibrated_set, args.anchor_mode == "taxonomy", affixes, embed_dev,
+                    )
+                    for t in chunk
+                ]
+                answers = generate_from_embeds_batch(m_tgt, tok_tgt, embeds_list, max_new_tokens=96)
+                for t, ans in zip(chunk, answers):
+                    by_dom.setdefault(t["domain"], [0, 0])[1] += 1
+                    if match_number(ans, t["ans"]):
+                        ok_l += 1
+                        by_dom[t["domain"]][0] += 1
+            h19_res[lvl] = {"ok": ok_l, "total": len(h19_tasks), "by_domain": by_dom}
+            print(f"      H19 {lvl}: {ok_l}/{len(h19_tasks)} | dom={by_dom}", flush=True)
+        results["h19_formal"] = h19_res
+
+    if args.suite == "h20_level4":
+        valid_tasks, trap_tasks = build_h20_level4_suite()
+        if args.limit > 0:
+            valid_tasks = valid_tasks[: args.limit]
+        print(f"[3/4] Running H20 Level-4 suite ({len(valid_tasks)} valid + {len(trap_tasks)} traps, batch={bsz})...", flush=True)
+        h20_res: Dict[str, object] = {}
+        for mode, ck, qk in [("level1_text", "ctx_l1", "q_l1"), ("level4_barrier", "ctx_l4", "q_l4")]:
+            ok_m = 0
+            by_dom: Dict[str, List[int]] = {}
+            tda_ok = 0
+            for start in range(0, len(valid_tasks), bsz):
+                chunk = valid_tasks[start : start + bsz]
+                if mode == "level4_barrier":
+                    for t in chunk:
+                        passed, _, _ = _tda_context_graph_check(t["nodes"], t["edges"], t["units_ok"])
+                        if passed:
+                            tda_ok += 1
+                embeds_list = [
+                    _build_prompt_embeds(
+                        tok_src, tok_tgt, E_src, E_tgt_layer, W,
+                        t[ck], t[qk], calibrated_set, args.anchor_mode == "taxonomy", affixes, embed_dev,
+                    )
+                    for t in chunk
+                ]
+                answers = generate_from_embeds_batch(m_tgt, tok_tgt, embeds_list, max_new_tokens=96)
+                for t, ans in zip(chunk, answers):
+                    dom = str(t["domain"])
+                    by_dom.setdefault(dom, [0, 0])[1] += 1
+                    if match_number(ans, str(t["ans"])):
+                        ok_m += 1
+                        by_dom[dom][0] += 1
+            h20_res[mode] = {"ok": ok_m, "total": len(valid_tasks), "by_domain": by_dom, "tda_passed": tda_ok if mode == "level4_barrier" else None}
+            print(f"      H20 {mode}: {ok_m}/{len(valid_tasks)} | dom={by_dom}", flush=True)
+            if ok_m == 0 and answers:
+                print(f"      H20 {mode} sample_raw={answers[:3]}", flush=True)
+        # Trap evaluation: Level 4 TDA/unit barrier vs Level 1 LLM hallucination
+        l4_blocked = sum(1 for tr in trap_tasks if not _tda_context_graph_check(tr["nodes"], tr["edges"], tr["units_ok"])[0])
+        trap_embeds = [
+            _build_prompt_embeds(
+                tok_src, tok_tgt, E_src, E_tgt_layer, W,
+                tr["ctx_l1"], tr["q_l1"], calibrated_set, args.anchor_mode == "taxonomy", affixes, embed_dev,
+            )
+            for tr in trap_tasks
+        ]
+        trap_ans = generate_from_embeds_batch(m_tgt, tok_tgt, trap_embeds, max_new_tokens=64)
+        l1_hallucinated = sum(1 for a in trap_ans if re.search(r"\d", a))
+        h20_res["traps"] = {"total": len(trap_tasks), "l4_blocked": l4_blocked, "l1_hallucinated_numeric": l1_hallucinated}
+        print(f"      H20 traps: L4_blocked={l4_blocked}/{len(trap_tasks)} | L1_numeric_hallucinated={l1_hallucinated}/{len(trap_tasks)}", flush=True)
+        results["h20_level4"] = h20_res
+
+    results["elapsed_s"] = round(time.perf_counter() - t0, 1)
+    print("\n=== SUMMARY ===", flush=True)
+    print(json.dumps(results, indent=2), flush=True)
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(results, indent=2))
+
+
+if __name__ == "__main__":
+    main()

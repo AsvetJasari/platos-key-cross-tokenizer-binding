@@ -1,0 +1,56 @@
+{
+  "src": "mistralai/Mistral-7B-Instruct-v0.3",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "h24_hidden_bridge": {
+    "L_src": 16,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "h33_last_token_pool": true,
+    "n_tasks": 200,
+    "seed": 42,
+    "h34_null_control": false,
+    "fit_cos": 0.9372,
+    "val_centered_cos": 0.9342,
+    "level4_barrier": {
+      "ok": 125,
+      "total": 200,
+      "rate": 0.625,
+      "wilson_ci95": [
+        0.5561,
+        0.6891
+      ],
+      "by_domain": {
+        "signal": [
+          42,
+          67
+        ],
+        "textil": [
+          29,
+          67
+        ],
+        "politik": [
+          54,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          42,
+          67
+        ],
+        "middle": [
+          29,
+          67
+        ],
+        "smallest": [
+          54,
+          66
+        ]
+      }
+    }
+  },
+  "elapsed_s": 322.2
+}
