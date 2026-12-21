@@ -10,6 +10,21 @@ Starting from an initial question on applying closed-form hidden-state transfer 
 
 ---
 
+## The Idea in Plain Language
+
+Imagine each language model keeps a **3D cloud of pins** in its head—one pin for each word or variable name (`power_limit_w`, `config_slot`, `quorum_seats`). Two different models built their own pin clouds from scratch and even chop words into different pieces (different tokenizers).
+
+The question here is simple: **Can you lift the pin cloud out of Model A, rotate and resize it as a single rigid object, drop it into Model B's head, and have Model B solve a 3-variable arithmetic task with a distractor number?**
+
+Four concrete mechanical things happen when you actually try it:
+
+1. **Mistral-7B → Qwen3 works like two rigid wireframes (`75.0 %`):** The pin clouds of `Mistral-7B` and `Qwen3` have almost the same rigid shape—just turned and scaled differently. Stanford's rigid rotation (`PlatosKey`) aligns them cleanly without bending individual wires, beating Ridge regression (`68.5 %`) and following swapped variable names **`76.5 %`** of the time (vs. `1.5 %` null control).
+2. **Phi-3.5 is blinded by one giant needle (`2.0 %` → `62.5 %`):** In `Phi-3.5`, **`99.82 %`** of all centered energy sits along **one single outlier axis** (`PC1`, `91.6×` larger than every other direction). That single spike blinds `PlatosKey`'s global size knob ($s_{\text{rms}}$), crushing all real word directions into noise (`2.0 %`). Cut away **only that one axis** out of `3,072`, apply Stanford's exact rigid rotation unchanged, and accuracy jumps straight to **`62.5 %`** (`67.0 %` when variables are swapped).
+3. **Why unseen words still fail (`4.0–8.0 %`):** For known domain terms in a shared vocabulary, the rotated word pieces land neatly inside `Qwen3`'s target pockets. For brand-new words never seen during calibration (`0 %` overlap), incompatible word splits land *between* the pockets—turning into noise regardless of whether you use Ridge or rigid rotation.
+4. **The engineering takeaway:** Don't push unbounded free text through a linear bridge. Separate exact numbers/operators (**Value Objects**) from a finite, unambiguous **Data Dictionary** of domain terms (**Domain-Driven Design**) whose anchors act like a clean, near-orthogonal coordinate grid between models.
+
+---
+
 ## Key Findings
 
 1. **Anisotropy Trap (`H31b` vs. `H34` / `H36`):**
@@ -135,6 +150,24 @@ The sharp contrast between calibrated binding (`62.5–75.0 %`, counterfactual s
 - Evaluated on two SentencePiece donor models (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`) mapped into one BPE recipient (`Qwen/Qwen3-1.7B`) on 3-variable arithmetic binding tasks (`N = 200`, single seed `42`).
 - `Drop-PC1` removes the single leading variance direction of `X_c` (`W = s_rms * (I - v1^T v1) R`); models with multiple massive outlier axes may require general top-$k$ deflation or mild whitening.
 - All experiments were executed on a single NVIDIA GB10 (`bfloat16` weights, `float64` SVD).
+
+---
+
+<details>
+<summary><strong>Earlier Exploratory Series (H16–H20): Why Layer-0 Failed Across Tokenizers (4×4 Matrices)</strong></summary>
+
+<br>
+
+Prior to the `L16 → L1` series (`H31b`–`H38`), full 4×4 cross-family matrices (`Qwen3-1.7B`, `SmolLM2-1.7B`, `Phi-3.5-mini`, `Mistral-7B`) were evaluated at Layer 0 (`H16` baseline, `H17a` homonymy vs. `H17b` polysemy with DDD + Data Dictionary, `H18` base vs. instruct controls, `H19` prose/DDD/code formalization curve, `H20` Level-4 Pearl/TDA barrier).
+
+- **Key negative finding motivating `H31b`–`H38`:** At Layer 0, incompatible `SentencePiece → BPE` pairs (`Phi-3.5 → Qwen3`, `Mistral-7B → Qwen3`) stayed at **`0–4 %`** across all 4×4 panels (dark blue off-diagonals below), whereas compatible BPE (`SmolLM2 → Qwen3`) climbed to **`80 %`** (`H20`) with **`64/64`** (`100 %`) trap rejection and peaked at DDD + Data Dictionary (`H19`: `47 %` vs. `13 %` prose/code).
+- Moving to centered hidden-layer transfer (`L16 → L1`) with `PlatosKey` (`s_rms` + `Drop-PC1`) in `H34`–`H38` broke through that exact Layer-0 cross-tokenizer wall (`75.0 %` on `Mistral-7B → Qwen3`, `62.5 %` on `Phi-3.5 → Qwen3`).
+
+<p align="center">
+  <img src="assets/h16_h20_layer0_overview.png" width="98%" alt="Earlier Layer-0 4x4 Cross-Family Transfer Series (H16-H20)" />
+</p>
+
+</details>
 
 ---
 
