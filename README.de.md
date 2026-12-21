@@ -93,6 +93,12 @@ Um Positions- und Größenheuristiken auszuschließen (die bei 2-Variablen-Aufga
 
 ## Reproduktion
 
+**Getestete Umgebung & Checkpoints**
+- **Hardware:** Einzelner **NVIDIA DGX Spark (GB10, 128 GB Unified Memory, `aarch64`)**. Speicherbedarf ca. `18–22 GB` VRAM (`Mistral-7B` + `Qwen3-1.7B` in `bfloat16`) — läuft somit auch auf einer einzelnen `24 GB`-GPU; Laufzeit ca. `10–12 min` pro `N = 200`-Lauf (inkl. Null-Kontrolle & Counterfactual-Swap) bei `--batch-size 50`.
+- **Software-Stack:** `Python 3.12.3`, `PyTorch 2.14.1+cu130`, `transformers 5.27.0`, `numpy 2.5.5`, `accelerate 1.16.0`, `safetensors 0.8.0`.
+- **Modelle (HuggingFace-IDs):** `mistralai/Mistral-7B-Instruct-v0.3`, `microsoft/Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`.
+- **Determinismus & Präzision:** Modellgewichte in `bfloat16`, SVD/Procrustes in `float64`, deterministisches Greedy-Decoding (`do_sample=False`, `max_new_tokens=64`, `enable_thinking=False`, `attn_implementation="sdpa"`), Aufgaben-Generator `seed = 42`, Anker-Erzeugung & `90/10`-Split `rng = 123`.
+
 ```bash
 pip install -r requirements.txt
 export HF_TOKEN=dein_huggingface_token   # erforderlich für gated mistralai/Mistral-7B-Instruct-v0.3
@@ -136,7 +142,7 @@ Der scharfe Kontrast zwischen kalibrierter Bindung (`62,5–75,0 %`, Counterfact
 
 - Vermessen auf zwei SentencePiece-Spendermodellen (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`) in einen BPE-Empfänger (`Qwen/Qwen3-1.7B`) auf 3-Variablen-Subtraktionsaufgaben (`N = 200`, `seed = 42`).
 - `Drop-PC1` entfernt die führende einzelne Varianzrichtung von `X_c` (`W = s_rms * (I - v1^T v1) R`); Modelle mit mehreren massiven Ausreißer-Achsen erfordern ggf. allgemeine Top-$k$-Deflation oder leichtes Whitening.
-- Alle Läufe erfolgten auf einer einzelnen NVIDIA GB10 (`bfloat16`-Gewichte, `float64`-SVD).
+- Alle Läufe erfolgten auf einem einzelnen **NVIDIA DGX Spark (GB10)** (`bfloat16`-Gewichte, `float64`-SVD).
 
 ---
 

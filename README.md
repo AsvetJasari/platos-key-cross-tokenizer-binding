@@ -98,6 +98,12 @@ To eliminate positional and magnitude heuristics (which previously allowed 2-var
 
 ## Reproduction
 
+**Tested Environment & Checkpoints**
+- **Hardware:** Single **NVIDIA DGX Spark (GB10, 128 GB unified memory, `aarch64`)**. Peak memory is `~18–22 GB` (`Mistral-7B` + `Qwen3-1.7B` in `bfloat16`), so all runs also fit on a single `24 GB` GPU; runtime is `~10–12 min` per `N = 200` run (including null control & counterfactual swap) at `--batch-size 50`.
+- **Software stack:** `Python 3.12.3`, `PyTorch 2.14.1+cu130`, `transformers 5.27.0`, `numpy 2.5.5`, `accelerate 1.16.0`, `safetensors 0.8.0`.
+- **Models (HuggingFace IDs):** `mistralai/Mistral-7B-Instruct-v0.3`, `microsoft/Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`.
+- **Determinism & precision:** `bfloat16` model weights, `float64` SVD/Procrustes fits, greedy decoding (`do_sample=False`, `max_new_tokens=64`, `enable_thinking=False`, `attn_implementation="sdpa"`), task generation `seed = 42`, anchor construction & `90/10` validation split `rng = 123`.
+
 ```bash
 pip install -r requirements.txt
 export HF_TOKEN=your_huggingface_token   # required for gated mistralai/Mistral-7B-Instruct-v0.3
@@ -153,7 +159,7 @@ The sharp contrast between calibrated binding (`62.5–75.0 %`, counterfactual s
 
 - Evaluated on two SentencePiece donor models (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`) mapped into one BPE recipient (`Qwen/Qwen3-1.7B`) on 3-variable arithmetic binding tasks (`N = 200`, single seed `42`).
 - `Drop-PC1` removes the single leading variance direction of `X_c` (`W = s_rms * (I - v1^T v1) R`); models with multiple massive outlier axes may require general top-$k$ deflation or mild whitening.
-- All experiments were executed on a single NVIDIA GB10 (`bfloat16` weights, `float64` SVD).
+- All experiments were executed on a single **NVIDIA DGX Spark (GB10)** (`bfloat16` weights, `float64` SVD).
 
 ---
 
