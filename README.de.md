@@ -1,0 +1,185 @@
+<p align="right"><a href="README.md">English</a> | <strong>Deutsch</strong></p>
+
+# Plato's Key jenseits von Faktenabruf: Cross-Tokenizer-Variablenbindung, Rank-1-Ausreißer-Deflation und die Zero-Shot-Grenze
+
+<p align="center">
+  <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer-Variablenbindung und Phi-3.5 Rank-1-Ausreißer-Spike (H31b–H38)" />
+</p>
+
+Unabhängige empirische Folgestudie (`28.11.–21.12.2026`; Falsifikationsreihe `H1`–`H38`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+
+Ausgehend von der Frage, wie weit sich gradientenfreier Hidden-State-Transfer *über einzelnen Faktenabruf hinaus* auf strukturierte Rechenaufgaben anwenden lässt, prüft dieses Repository **Cross-Tokenizer-Multi-Variable-Binding** (`SentencePiece L16 → BPE L1`) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`) — im direkten Vergleich zwischen zentrierter Ridge-Regression und Stanfords exakter **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
+
+---
+
+## Die Idee in einfacher Sprache
+
+Stell dir vor, jedes Sprachmodell trägt im Kopf eine **dreidimensionale Wolke aus Stecknadeln** — jede Stecknadel steht für ein Wort oder einen Variablennamen (`power_limit_w`, `config_slot`, `quorum_seats`). Zwei verschiedene Modelle haben ihre Stecknadel-Wolken völlig unabhängig voneinander aufgebaut und zerschneiden Wörter außerdem in unterschiedliche Stücke (fremde Tokenizer).
+
+Die Frage ist schlicht: **Kann man die Stecknadel-Wolke aus Modell A herausnehmen, sie als Ganzes starr drehen und auf die passende Größe skalieren, sie direkt in den Kopf von Modell B einsetzen — und Modell B damit eine 3-Variablen-Rechenaufgabe mit Ablenkungszahl lösen lassen?**
+
+Wenn man das tatsächlich misst, passieren vier konkrete mechanische Dinge:
+
+1. **`Mistral-7B → Qwen3` verhält sich wie zwei starre Drahtmodelle (`75,0 %`):** Die Wolken von `Mistral-7B` und `Qwen3` haben nahezu dieselbe starre Form — nur verdreht und anders skaliert. Stanfords starre Drehung (`PlatosKey`) richtet sie sauber aufeinander aus, ohne einzelne Drähte zu verbiegen, schlägt Ridge-Regression (`68,5 %`) und folgt vertauschten Variablennamen sogar in **`76,5 %`** der Fälle (Null-Kontrolle `1,5 %`).
+2. **`Phi-3.5` wird von einer einzigen riesigen Nadel geblendet (`2,0 %` → `62,5 %`):** In `Phi-3.5` stecken **`99,82 %`** der gesamten zentrierten Energie in **einer einzigen Ausreißer-Richtung** (`PC1`, `91,6×` größer als jede andere Achse). Diese einzelne Nadel übersteuert den globalen Größen-Regler ($s_{\text{rms}}$) von `PlatosKey` und drückt alle echten Wort-Richtungen ins Rauschen (`2,0 %`). Schneidet man **exakt diese eine Dimension** aus `3.072` heraus und wendet Stanfords starre Drehung unverändert an, springt die Genauigkeit auf **`62,5 %`** (`67,0 %` beim Vertauschungs-Test).
+3. **Warum völlig ungesehene Wörter dennoch scheitern (`4,0–8,0 %`):** Für bekannte Fachbegriffe aus einem gemeinsamen kalibrierten Wörterbuch landen die gedrehten Wortteile sauber in den Ziel-Taschen von `Qwen3`. Bei völlig neuen Wörtern (`0 %` Überlappung) landen inkompatible Silbenzerlegungen *zwischen* den Taschen — und werden zu Rauschen, egal ob man Ridge oder starre Rotation nutzt.
+4. **Die praktische Schlussfolgerung:** Man sollte keinen unbegrenzten Freitext durch eine lineare Brücke schieben. Trennt man exakte Zahlen/Operatoren (**Value Objects**) von einem endlich definierten, eindeutigen **Data Dictionary** (**Domain-Driven Design**), spannen diese Anker ein sauberes, nahezu orthogonales Koordinatensystem zwischen den Modellen auf.
+
+---
+
+## Zentrale Ergebnisse
+
+1. **Anisotropie-Falle (`H31b` vs. `H34` / `H36`):** Eine unzentrierte lineare `L16 → L1`-Brücke liefert täuschend hohen Roh-Cosinus (`0,985`), fällt bei 3-Variablen-Bindung mit Distraktor aber auf **`5,5–8,0 %`** ein. Mean-Centering + Wort-/Bezeichner-End-Anker heben die kausale Bindung um **`+61` bis `+69` Prozentpunkte**.
+2. **Starre Rotation (`PlatosKey` $s_{\text{rms}}$) schlägt Ridge bei wohlkonditionierter Geometrie (`H36`):** Auf `Mistral-7B-Instruct-v0.3 (L16) → Qwen3-1.7B (L1)` (`SentencePiece → BPE`) erreicht Stanfords unverändertes **`PlatosKey`** (`s_rms`, `float64`) **`75,0 %`** (`150/200`) Trefferquote, **`1,5 %`** (`3/200`) zyklisch verschobene Null-Kontrolle und **`76,5 %`** (`153/200`) kausalen Counterfactual-Swap — und übertrifft zentriertes Ridge (`68,5 %` / Swap `51,0 %`) trotz niedrigerem `val_cCos` (`0,7318` vs. `0,9342`).
+3. **Chirurgische Rank-1-Deflation rettet `Phi-3.5` von `2,0 %` auf `62,5 %` (`H37` + `H38`):** Rohes `PlatosKey` kollabiert auf `Phi-3.5-mini-instruct → Qwen3-1.7B` (`2,0 %` auf `L16`, `0/20` über `L8/L10/L12` und `0/20` mit `PCAProcrustes(256)`). Die Spektrum-Diagnose lokalisiert eine einzelne Ausreißer-Achse (`PC1`: `99,82 %` Varianz, $\sigma_1 = 60.835{,}7$ vs. $\sigma_2 = 664{,}4$, Faktor `91,6×`; `r90 = 1` vs. `Mistral-7B` `r90 = 249` — direkter Bezug zu `OutlierRowsError` in `HazyResearch/platos-key/src/platos_key/maps.py`). Das Herausprojizieren von **nur `PC1`** ($X_{\text{defl}} = X_c(I - v_1^T v_1)$) vor unverändertem `PlatosKey` hebt `Phi-3.5 → Qwen3` auf **`62,5 %`** (`+60,5 pp`), senkt die Null-Kontrolle auf **`1,0 %`** und steigert den Counterfactual-Swap auf **`67,0 %`** (`+62,0 pp`).
+4. **Methoden-invariante Zero-Shot-Grenze (`H35` / `H36b` / `H38b`):** Auf 9 komplett ungesehenen Bezeichnern aus 3 neuen Domänen (`0 %` Wort- und Teilwort-Überlappung zu den `3.488` Ankern, identische Zahlen/Permutationen via `seed = 42`) fallen **alle** Methoden und **beide** Modelle auf **`4,0–8,0 %`** zurück.
+
+---
+
+## Experiment- / Hypothesen-IDs (`H31b`–`H38`)
+
+Die Kennungen `H31b`–`H38` sind fortlaufende Falsifikations-Hypothesen aus dem gesamten Labor-Protokoll, unverändert übernommen, damit sie 1:1 zu den Dateinamen in [`results/`](results/) und den CLI-Flags in [`platos_key_downstream_bench.py`](platos_key_downstream_bench.py) passen:
+
+- **`H31b`** — Unzentrierte `L16 → L1`-Brücke (Anisotropie-Kontrolle: hoher Roh-Cosinus `0,985`, niedrige reale Bindung).
+- **`H33`** — 1-Token-End-Pooling auf Kanal B (`Centered Ridge`, `results/h34_fixed/`).
+- **`H34`** — Zentrierte semantische Brücke (`Centered Ridge`) mit randomisierten 3-Variablen-Distraktor-Regimes und zyklisch verschobenem Counterfactual-Swap (`N = 200`).
+- **`H35`** — Zero-Shot-Unseen-Identifier-Holdout (`0 %` Überlappung zu den `3.488` Ankern, `Centered Ridge`, `N = 200`).
+- **`H36`** — Direktvergleich mit Stanfords exaktem `PlatosKey` ($s_{\text{rms}}$, `float64`) auf `H34` (`H36a`) und `H35` (`H36b`).
+- **`H37`** — Schicht-Sweep (`L8`, `L10`, `L12`, `L16`), `PCAProcrustes(rank=256)` und Singulärwert-Diagnose für den `Phi-3.5`-Kollaps.
+- **`H38`** — Chirurgische 1-Dimensions-Deflation (`Drop-PC1`) vor unverändertem `PlatosKey` ($s_{\text{rms}}$) auf `H34` (`H38a`) und `H35` (`H38b`).
+
+---
+
+## Hauptergebnisse (`N = 200`, `seed = 42`, `SentencePiece L16 → BPE L1`)
+
+Alle Modelle liefen in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdpa"`, `torch.inference_mode()`); alle SVD-/Procrustes-Fits liefen in `float64` auf `3.488` Bezeichner-/Wort-End-Ankern. Sämtliche Roh-JSONs liegen in [`results/`](results/).
+
+| Quelle → Ziel (`L16 → L1`) | Methode | `val_cCos` | Kalibriert (`H34`) | Null-Kontrolle | Counterfactual-Swap | Zero-Shot Unseen (`H35`, `0 %`) | Unseen Null |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Mistral-7B → Qwen3-1.7B`** | Unzentriertes Ridge (`H31b`) | `0,9843` *(roh)* | `11/200` (`5,5 %`) | – | – | – | – |
+| **`Mistral-7B → Qwen3-1.7B`** | Zentriertes Ridge (`H34`/`H35`) | `0,9342` | `137/200` (`68,5 %`) | `8/200` (`4,0 %`) | `102/200` (`51,0 %`) | `16/200` (`8,0 %`) | `5/200` (`2,5 %`) |
+| **`Mistral-7B → Qwen3-1.7B`** | **`PlatosKey` ($s_{\text{rms}}$)** (`H36`) | `0,7318` | **`150/200` (`75,0 %`)**<br>`[68,6 %, 80,5 %]` | **`3/200` (`1,5 %`)**<br>`[0,5 %, 4,3 %]` | **`153/200` (`76,5 %`)**<br>`[70,2 %, 81,8 %]` | **`12/200` (`6,0 %`)**<br>`[3,5 %, 10,2 %]` | `6/200` (`3,0 %`) |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | Unzentriertes Ridge (`H31b`) | `0,9851` *(roh)* | `16/200` (`8,0 %`) | – | – | – | – |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | Zentriertes Ridge (`H34`/`H35`) | `0,9288` | **`138/200` (`69,0 %`)** | `1/200` (`0,5 %`) | `131/200` (`65,5 %`) | `15/200` (`7,5 %`) | `7/200` (`3,5 %`) |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | `PlatosKey` ($s_{\text{rms}}$) roh (`H36`) | `0,1988` | `4/200` (`2,0 %`) | `17/200` (`8,5 %`) | `10/200` (`5,0 %`) | `11/200` (`5,5 %`) | `6/200` (`3,0 %`) |
+| **`Phi-3.5-mini → Qwen3-1.7B`** | **`PlatosKey` + `Drop-PC1`** (`H38`) | `0,7718` | **`125/200` (`62,5 %`)**<br>`[55,6 %, 68,9 %]` | **`2/200` (`1,0 %`)**<br>`[0,3 %, 3,6 %]` | **`134/200` (`67,0 %`)**<br>`[60,2 %, 73,1 %]` | **`8/200` (`4,0 %`)**<br>`[2,0 %, 7,7 %]` | `12/200` (`6,0 %`) |
+
+*(Klammern zeigen 95%-Wilson-Konfidenzintervalle. Unter `H33` 1-Token-End-Pooling trägt bereits ein einziger End-Token pro Bezeichner `56,0 %` auf `Phi-3.5 → Qwen3` und `62,5 %` auf `Mistral-7B → Qwen3`; siehe [`results/h34_fixed/`](results/h34_fixed/).)*
+
+### Spektrum-Kontrast zur Ursache des `Phi-3.5`-Kollapses (`H37`, `N = 20`)
+
+| Modell, Schicht & Methode (`X_c`, `3.488` Anker) | `top1_var` | `r90` *(Rang 90 %)* | $\sigma_1 / \sigma_{50}$ | $\sigma_1 / \sigma_{256}$ | `val_cCos` | `L4` (`N = 20`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Phi-3.5` `L8 → L1` (`platos_key`) | `99,94 %` | `1` | `725,4` | `2.147,9` | `0,1329` | `0/20` (`0 %`) |
+| `Phi-3.5` `L10 → L1` (`platos_key`) | `99,92 %` | `1` | `587,6` | `1.723,0` | `0,1494` | `0/20` (`0 %`) |
+| `Phi-3.5` `L12 → L1` (`platos_key`) | `99,89 %` | `1` | `499,8` | `1.477,6` | `0,1637` | `0/20` (`0 %`) |
+| `Phi-3.5` `L10 → L1` (`platos_key_pca256`) | `99,92 %` | `1` | `587,6` | `1.723,0` | `0,1421` | `0/20` (`0 %`) |
+| `Phi-3.5` `L16 → L1` (`platos_key_pca256`) | `99,82 %` | `1` | `378,9` | `1.209,4` | `0,1890` | `0/20` (`0 %`) |
+| **`Phi-3.5` `L16 → L1` (`platos_key_drop_pc1`)** | *(PC1 entfernt)* | – | – | – | **`0,7718`** | **`13/20` (`65 %`)** |
+| **`Mistral-7B` `L16 → L1` (`platos_key`)** | **`10,59 %`** | **`249`** | **`5,54`** | **`17,80`** | **`0,7318`** | **`10/20` (`50 %`)** |
+
+---
+
+## Aufgaben- & Kausalkontroll-Design
+
+Um Positions- und Größenheuristiken auszuschließen (die bei 2-Variablen-Aufgaben in `H30` noch `90–95 %` vortäuschten, ohne Variablennamen zu lesen), enthält jede der `N = 200` Aufgaben **drei Variablen mit einer numerischen Ablenkung** über 3 Domänen (`signal`, `textil`, `politik`) mit randomisierter Reihenfolge und balancierten Distraktor-Regimes (`largest = 67`, `middle = 67`, `smallest = 66`):
+
+- **Zwei-Kanal-Injektion:** Ziffern und Operatoren (`=18;`, `=145;`, `=1654.`) bleiben nativ beim Empfänger (**Kanal A**); nur die semantischen Bezeichner (`config_slot`, `power_limit_w`, `sampling_rate_hz` usw.) werden aus Donor-Layer `L16` extrahiert, nach Recipient-Layer `L1` abgebildet und per Forward-Hook injiziert (**Kanal B**).
+- **Kausaler Counterfactual-Swap (`--h34-null-control`):** Bei unveränderten Zahlen auf Kanal A und identischer Frage werden die 3 projizierten Bezeichner auf Kanal B **zyklisch verschoben** (`Slot i-1 → Slot i`). Liest das Modell wirklich die projizierten Variablennamen, bricht die Original-Antwort ein (**Null-Kontrolle** `0,5–1,5 %`), und stattdessen berechnet es die **neue verschobene Differenz** (z. B. `18 - 1654 = -1636` statt `145 - 18 = 127` → **Counterfactual-Swap** `67,0–76,5 %`).
+- **Zero-Shot-Unseen-Holdout (`--h35-unseen-vars`):** Ersetzt alle 9 kalibrierten Bezeichner durch 9 völlig ungesehene Bezeichner aus 3 neuen Domänen (`aviation`, `botany`, `culinary`) mit `0 %` Wort- und Teilwort-Überlappung zu den `3.488` Ankern.
+- **Implementierungshinweis (SentencePiece-`▁`-Offset-Falle):** SentencePiece (`Phi-3.5`, `Mistral-7B`) klebt das führende Leerzeichen (`▁`) an das *folgende* Wort-Token. Naive sequenzielle `str.find()`-Segmentierung verschluckt dadurch das erste Token der nachfolgenden Variable und lässt Variable 2 und 3 unbemerkt weg. Alle `H34`–`H38`-Läufe nutzen exakten `re.finditer()`-Zeichen-Span-Overlap (`max(t0, seg_start) < min(t1, seg_end)`), verifiziert `3/3` auf beiden Tokenizern.
+
+---
+
+## Reproduktion
+
+```bash
+pip install -r requirements.txt
+export HF_TOKEN=dein_huggingface_token   # erforderlich für gated mistralai/Mistral-7B-Instruct-v0.3
+```
+
+```bash
+# Mistral-7B -> Qwen3-1.7B mit Stanfords PlatosKey (s_rms), kalibriert (H36a)
+python3 platos_key_downstream_bench.py \
+  --src mistralai/Mistral-7B-Instruct-v0.3 --tgt Qwen/Qwen3-1.7B \
+  --suite h20_level4 --device cuda --batch-size 50 --chat-wrap \
+  --hidden-bridge 16:1 --two-channel --h31-mode three_var_select \
+  --h32-semantic-fit --fit-method platos_key \
+  --n-tasks 200 --seed 42 --only-l4 --h34-null-control \
+  --json-out out_mistral_platos_key_calibrated.json
+
+# Phi-3.5-mini -> Qwen3-1.7B mit PlatosKey + Drop-PC1, kalibriert (H38a)
+python3 platos_key_downstream_bench.py \
+  --src microsoft/Phi-3.5-mini-instruct --tgt Qwen/Qwen3-1.7B \
+  --suite h20_level4 --device cuda --batch-size 50 --chat-wrap \
+  --hidden-bridge 16:1 --two-channel --h31-mode three_var_select \
+  --h32-semantic-fit --fit-method platos_key_drop_pc1 \
+  --n-tasks 200 --seed 42 --only-l4 --h34-null-control \
+  --json-out out_phi35_drop_pc1_calibrated.json
+```
+
+*(Für Zero-Shot Unseen `--h35-unseen-vars` anhängen; für die weiteren Tabellenzeilen `--fit-method` auf `ridge`, `platos_key` oder `platos_key_pca256` setzen.)*
+
+---
+
+## Architektur-Folgerung: Domain-Driven Design (DDD), Data Dictionary & nahezu orthogonale Anker
+
+Der scharfe Kontrast zwischen kalibrierter Bindung (`62,5–75,0 %`, Counterfactual-Swap `67,0–76,5 %`) und ungesehenen Bezeichnern (`4,0–8,0 %`) stützt eine konkrete Systemarchitektur-Hypothese aus dem **Domain-Driven Design (DDD)**:
+
+- **Unbegrenzte Alltagssprache** bildet einen offenen Subword-Ereignisraum, in dem mehrdeutige Begriffe kollidieren (`Subraum-Überlappung = 1,0` bei rohen Homonymen) und lineare/orthogonale Cross-Tokenizer-Karten auf ungesehenen Wörtern zusammenbrechen.
+- **Eindeutige DDD-Bezeichner als Koordinatensystem:** Werden mehrdeutige Rohbegriffe über getrennte Bounded Contexts (`signal`, `textil`, `politik`) durch eindeutige **Data-Dictionary- / Ubiquitous-Language-Bezeichner** ersetzt, fällt die gemessene Subraum-Überlappung auf **`0,023–0,040`** (`Qwen3-1.7B`, `--suite h17_ddd`). Die kalibrierten Anker bilden damit eine **nahezu orthogonale Basis** im hochdimensionalen latenten (Hilbert-)Repräsentationsraum, auf der `PlatosKey` die starre Drehung $R = UV^T$ bestimmt.
+- **Zwei-Kanal-Trennung:** Kombiniert man diese kalibrierten Domänen-Anker (Kanal B) mit exakten typisierten **Value Objects** (Zahlen/Operatoren auf Kanal A), entsteht kein universeller Freitext-Übersetzer, sondern eine schnelle, gradientenfreie **Bounded-Context-Schnittstelle** über einem klar definierten Fachvokabular.
+
+---
+
+## Grenzen & Einordnung
+
+- Vermessen auf zwei SentencePiece-Spendermodellen (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`) in einen BPE-Empfänger (`Qwen/Qwen3-1.7B`) auf 3-Variablen-Subtraktionsaufgaben (`N = 200`, `seed = 42`).
+- `Drop-PC1` entfernt die führende einzelne Varianzrichtung von `X_c` (`W = s_rms * (I - v1^T v1) R`); Modelle mit mehreren massiven Ausreißer-Achsen erfordern ggf. allgemeine Top-$k$-Deflation oder leichtes Whitening.
+- Alle Läufe erfolgten auf einer einzelnen NVIDIA GB10 (`bfloat16`-Gewichte, `float64`-SVD).
+
+---
+
+<details>
+<summary><strong>Frühere Vorstudien (H16–H31a): Getestete Hypothesen, Layer-0-Wand (4×4-Matrizen) und Selbst-Falsifikation von H30</strong></summary>
+
+<br>
+
+Vor der `N = 200`-Reihe (`H31b`–`H38`) wurden explizite Falsifikations-Hypothesen zunächst auf **Layer 0** über vollständige 4×4-Cross-Family-Matrizen (`H16`–`H20`, NVIDIA GB10, `bfloat16`, `enable_thinking=False`) und anschließend beim Übergang zu **inneren Schichten (`H21`–`H31a`)** geprüft — positive wie falsifizierte Hypothesen gleichermaßen:
+
+| ID | Getestete Hypothese | Popper-Urteil & Messergebnis |
+| :--- | :--- | :--- |
+| **`H16`** | Lineare Layer-0-Projektion (`embed_tokens`) verallgemeinert über alle 16 gerichteten Paare (`50` Mathe/Physik/C + `50` Telemetrie). | **Über fremde Tokenizer falsifiziert:** Saubere Diagonalen (`68–92 %` MPC, `89,6–100 %` Tel) und teilweiser BPE-Transfer (`SmolLM2 → Qwen3`: `24 %` MPC), aber `0–4 %` MPC / `0 %` Tel über alle `SentencePiece ↔ BPE`-Paare. |
+| **`H17a`** | Umbenennen homonymer Begriffe in eindeutige **DDD + Data-Dictionary**-Bezeichner senkt Subraum-Überlappung und erhöht Transfer. | **Bestätigt (Diagonalen & kompatibles BPE):** Subraum-Überlappung fällt von `1,0` auf `0,023–0,040`; Diagonalen steigen `50,0 % → 71,7 %` (`+21,7 pp`); `SmolLM2 → Qwen3` springt `0 % → 40,0 %` (`6/15`); `SentencePiece ↔ BPE` bleibt auf Layer 0 bei `0 %`. |
+| **`H17b`** | Einfaches Data-Dictionary-Umbenennen löst auch **systematische Polysemie** (überlappende Bedeutungsfacetten). | **Falsifiziert:** Diagonalen sinken (`43,3 % → 38,3 %`, `-5,0 pp`); `SmolLM2 → Qwen3` erreicht nur `26,7 %` (`4/15`). |
+| **`H18`** | Nachträgliches Instruct-/RLHF-Training verzerrt die Layer-0-Geometrie (3×3 Base- vs. Instruct-Matrix). | **Für Geometrie falsifiziert:** `fit_cos` zwischen Base und Instruct weicht um `< 0,005` ab (Ursache ist Pretraining/Tokenizer, nicht RLHF); ohne Instruct-Tuning brechen strukturierte `[Bounded Context]`-Prompts auf `0/15` ein. |
+| **`H19`** | Transfer steigt monoton mit dem Formalisierungsgrad: `Prosa (S0) < DDD + Data Dictionary (S1) < C-Code (S2)`. | **Strenge Monotonie falsifiziert (umgekehrtes U):** Auf `SmolLM2 → Qwen3` liegt das klare Optimum bei **DDD (`46,7 %`)**, während Prosa und C-Code auf je `13,3 %` fallen. |
+| **`H20`** | Deterministische **Level-4-Context-Map-Barrieren** (Slot-/Rollen-Invarianten + schleifenfreie Topologie) verhindern Kontext-Leckagen. | **Bestätigt (BPE & Diagonalen):** `SmolLM2 → Qwen3` verdoppelt sich (`40 % → 80 %`), `Phi-3.5`/`Mistral`-Diagonalen steigen `45 % → 95 %`, und **`64/64` (`100 %`)** ungültige Fallen werden geblockt (vs. `35/64` halluziniert unter `L1`). Auf Layer 0 weiter `0 %` über `SentencePiece ↔ BPE`. |
+| **`H21`–`H23`** | Layer-0-Mean-Centering (`H21`), Donor-Layer-Sweep `L0..L12 → L0` (`H22`) oder `100×` Ziffern-Gewichtung nach `L0` (`H23`) brechen `SentencePiece ↔ BPE`. | **Alle drei falsifiziert (`0/20`):** Keine lineare Projektion auf `L_tgt = 0` überwindet die `SentencePiece ↔ BPE`-Grenze. |
+| **`H24`–`H29`** | Hidden-to-Hidden-Brücken (`L16 → L14`, `L16 → L2`, `L16 → L1`, Token-Interleaving `K = 2` und `4.296` Anker) übertragen Zahlen + Semantik direkt. | **Teilbestätigt / Decke kartiert:** `L16 → L1` bricht die `0/20`-Wand (`25–30 %`, echte Arithmetik), `K = 2` scheitert (`0/20`, Ziffernverdopplung). Selbst bei `Cos = 0,985` (`H29`) begrenzen Ziffern-Drifts (`2594 → 2599`) Einkanal-Transfer auf `25–30 %`. |
+| **`H30` → `H31a/b`** | Zwei-Kanal-Trennung (Zahlen nativ Kanal A, `L16 → L1` Kanal B) löst 2-Variablen-Rechnen (`H30`: **`90–95 %`**) — Gegenprobe mit vertauschter Reihenfolge (`H31a`) und 3. Distraktor-Variable (`H31b`). | **`H30` selbst als Zwei-Zahlen-Heuristik falsifiziert:** Reihenfolge-Tausch (`H31a`) hält noch `60–70 %` (*groß minus klein*), doch die 3. Distraktor-Zahl (`H31b`) lässt unzentriertes `L16 → L1` auf **`0–20 %`** (`5,5–8,0 %` bei `N = 200`) kollabieren — direkter Auslöser für das zentrierte `H34`–`H38`-Protokoll. |
+
+<p align="center">
+  <img src="assets/h16_h20_layer0_overview.png" width="98%" alt="Frühere Layer-0 4x4 Cross-Family-Transfer-Serie (H16–H20)" />
+</p>
+
+</details>
+
+---
+
+## Zitation & Lizenz
+
+```bibtex
+@misc{jasari2026platoskeybinding,
+  title={Plato's Key Beyond Factual Recall: Cross-Tokenizer Variable Binding, Rank-1 Outlier Deflation, and the Zero-Shot Boundary},
+  author={Asvet Jasari},
+  year={2026},
+  url={https://github.com/AsvetJasari/platos-key-cross-tokenizer-binding}
+}
+```
+
+Empirische Folgestudie zu:
+> Vivien Cheng, Jerry Liu, Stuart H. Sul, Yasa Baig, Morris Yau, Christopher Ré (2026). *Plato's Key: The Shared Geometry of Language Models*. https://github.com/HazyResearch/platos-key
+
+Autor: Asvet Jasari (Technische Fakultät, Christian-Albrechts-Universität zu Kiel / CAU Kiel — unabhängige empirische Studie).  
+Veröffentlicht unter der [MIT-Lizenz](LICENSE).

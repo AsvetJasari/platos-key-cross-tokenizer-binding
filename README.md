@@ -1,10 +1,12 @@
+<p align="right"><strong>English</strong> | <a href="README.de.md">Deutsch</a></p>
+
 # Plato's Key Beyond Factual Recall: Cross-Tokenizer Variable Binding, Rank-1 Outlier Deflation, and the Zero-Shot Boundary
 
 <p align="center">
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer Variable Binding and Phi-3.5 Rank-1 Outlier Spike (H31b-H38)" />
 </p>
 
-Independent empirical follow-up to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+Independent empirical follow-up (Nov 28 – Dec 21, 2026; falsification series `H1`–`H38`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
 
 Starting from an initial question on applying closed-form hidden-state transfer *beyond single-entity factual recall* to structured computation, this repository tests **cross-tokenizer multi-variable binding** (`SentencePiece L16 → BPE L1`) under strict causal counterfactual controls (`N = 200`, `seed = 42`), directly comparing centered Ridge regression against Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -90,6 +92,7 @@ To eliminate positional and magnitude heuristics (which previously allowed 2-var
 - **Two-Channel Injection:** Digits and syntax (`=18;`, `=145;`, `=1654.`) stay on the recipient's native embedding path (**Channel A**); only the semantic identifier spans (`config_slot`, `power_limit_w`, `sampling_rate_hz`, etc.) are extracted from donor layer `L16`, mapped into recipient layer `L1`, and injected via forward hook (**Channel B**).
 - **Causal Counterfactual Swap (`--h34-null-control`):** Holding all numbers on Channel A and the question fixed, the 3 mapped identifier payloads on Channel B are **cyclically shifted** (`slot i-1 → slot i`). A model that truly reads the mapped variable names stops producing the original answer (**Null Control** drops to `0.5–1.5 %`) and instead computes the **new shifted difference** (e.g., `18 - 1654 = -1636` instead of `145 - 18 = 127`), verified by **Counterfactual Swap** accuracy (`67.0–76.5 %`).
 - **Zero-Shot Unseen Holdout (`--h35-unseen-vars`):** Replaces all 9 calibrated identifiers with 9 unseen identifiers from 3 new domains (`aviation`, `botany`, `culinary`: `cabin_knot`, `wing_chord_mm`, `rudder_trim_deg`, `maple_trunk_mm`, `clover_stem_mm`, `acorn_yield_g`, `sourdough_crumb_g`, `kettle_brew_ml`, `skillet_roast_min`) verified to have `0 %` word and subword overlap with the `3,488` calibration anchors.
+- **Implementation Note (SentencePiece Leading-Space Offset Pitfall):** SentencePiece (`Phi-3.5`, `Mistral-7B`) attaches leading spaces (`▁`) to the *following* word token. Naive sequential `str.find()` segmentation swallows the first token of subsequent variable slots and silently drops Variables 2 and 3. All `H34`–`H38` runs use exact `re.finditer()` character-span overlap (`max(t0, seg_start) < min(t1, seg_end)`), verified `3/3` on both tokenizers.
 
 ---
 
@@ -97,6 +100,7 @@ To eliminate positional and magnitude heuristics (which previously allowed 2-var
 
 ```bash
 pip install -r requirements.txt
+export HF_TOKEN=your_huggingface_token   # required for gated mistralai/Mistral-7B-Instruct-v0.3
 ```
 
 ### 1. `Mistral-7B → Qwen3-1.7B` with Stanford's `PlatosKey` ($s_{\text{rms}}$) (`H36a` & `H36b`)
@@ -154,20 +158,23 @@ The sharp contrast between calibrated binding (`62.5–75.0 %`, counterfactual s
 ---
 
 <details>
-<summary><strong>Earlier Exploratory Series (H16–H20): Hypotheses Tested & Why Layer-0 Failed Across Tokenizers (4×4 Matrices)</strong></summary>
+<summary><strong>Earlier Exploratory Series (H16–H31a): Hypotheses Tested, Layer-0 Wall (4×4 Matrices), and Self-Falsification of H30</strong></summary>
 
 <br>
 
-Prior to the `L16 → L1` series (`H31b`–`H38`), six explicit falsification hypotheses were tested at **Layer 0** across full 4×4 cross-family matrices (`Qwen3-1.7B`, `SmolLM2-1.7B`, `Phi-3.5-mini`, `Mistral-7B`, NVIDIA GB10, `bfloat16`, `enable_thinking=False`). Both positive and falsified hypotheses are reported below:
+Prior to the `N = 200` series (`H31b`–`H38`), explicit falsification hypotheses were tested first at **Layer 0** across full 4×4 cross-family matrices (`H16`–`H20`, `Qwen3-1.7B`, `SmolLM2-1.7B`, `Phi-3.5-mini`, `Mistral-7B`, NVIDIA GB10, `bfloat16`, `enable_thinking=False`) and then across the **Layer-0 → Hidden-Layer transition (`H21`–`H31a`)**. Both positive and falsified hypotheses are reported below:
 
-| ID | Tested Hypothesis (Layer 0) | Popper Verdict & Measured Result |
+| ID | Tested Hypothesis | Popper Verdict & Measured Result |
 | :--- | :--- | :--- |
 | **`H16`** | Linear Layer-0 (`embed_tokens`) transfer generalizes across all 16 directed model pairs (`50` Math/Physics/C + `50` Telemetry tasks). | **Falsified across incompatible tokenizers:** Strong diagonals (`68–92 %` MPC, `89.6–100 %` Tel) and partial `SmolLM2 → Qwen3` (`24 %` MPC), but `0–4 %` MPC / `0 %` Tel across all `SentencePiece ↔ BPE` pairs. |
 | **`H17a`** | Renaming ambiguous homonyms into unambiguous **DDD + Data Dictionary** identifiers reduces subspace overlap and improves transfer. | **Corroborated (diagonals & compatible BPE):** Subspace overlap dropped `1.0 → 0.023–0.040`; diagonals rose `50.0 % → 71.7 %` (`+21.7 pp`); `SmolLM2 → Qwen3` jumped `0 % → 40.0 %` (`6/15`); `SentencePiece ↔ BPE` remained `0 %` at Layer 0. |
 | **`H17b`** | Simple Data Dictionary renaming also resolves **systematic polysemy** (overlapping sense facets like spec vs. runtime instance). | **Falsified:** Diagonals dipped (`43.3 % → 38.3 %`, `-5.0 pp`); `SmolLM2 → Qwen3` reached only `26.7 %` (`4/15`), showing polysemy is structurally harder than homonymy. |
 | **`H18`** | Post-training (`-Instruct` / RLHF) distorts Layer-0 geometry and explains the off-diagonal collapse (3×3 Base vs. Instruct matrix). | **Falsified for geometry:** Base vs. Instruct Layer-0 `fit_cos` differed by `< 0.005` (the wall comes from pretraining/tokenizer mismatch, not RLHF); without instruct tuning, structured context prompts dropped to `0/15`. |
 | **`H19`** | Cross-model accuracy rises monotonically with interface formalization: `Prose (S0) < DDD + Data Dictionary (S1) < C-Code (S2)`. | **Strict monotonicity falsified (inverted U):** On `SmolLM2 → Qwen3`, accuracy peaked at **DDD (`46.7 %`)** and fell back to `13.3 %` on both prose and C-code (punctuation/subword fragmentation hurt C syntax). |
-| **`H20`** | Adding deterministic **Level-4 Context-Map barriers** (slot/role invariants + loop-free topology) removes cross-context value leakage. | **Corroborated (within BPE & diagonals):** `SmolLM2 → Qwen3` doubled (`40 % → 80 %`), `Phi-3.5`/`Mistral` diagonals jumped `45 % → 95 %`, and **`64/64` (`100 %`)** trap tasks were blocked (vs. `35/64` hallucinated under `L1`). Still `0 %` across `SentencePiece ↔ BPE` at Layer 0 — directly motivating the move to **`L16 → L1` (`H31b`–`H38`)**. |
+| **`H20`** | Adding deterministic **Level-4 Context-Map barriers** (slot/role invariants + loop-free topology) removes cross-context value leakage. | **Corroborated (within BPE & diagonals):** `SmolLM2 → Qwen3` doubled (`40 % → 80 %`), `Phi-3.5`/`Mistral` diagonals jumped `45 % → 95 %`, and **`64/64` (`100 %`)** trap tasks were blocked (vs. `35/64` hallucinated under `L1`). Still `0 %` across `SentencePiece ↔ BPE` at Layer 0. |
+| **`H21`–`H23`** | Layer-0 mean-centering (`H21`), donor layer sweep `L0..L12 → L0` (`H22`), or `100×` digit/symbol weighting into `L0` (`H23`) overcomes the `SentencePiece ↔ BPE` wall. | **All three falsified (`0/20`):** No linear map targeting `L_tgt = 0` crosses the `SentencePiece ↔ BPE` boundary (`Phi-3.5` / `Mistral` → `Qwen3`). |
+| **`H24`–`H29`** | Hidden-to-hidden bridges (`L16 → L14`, `L16 → L2`, `L16 → L1`, token interleaving `K = 2`, and `4,296` contextualized anchors) transfer full numeric + semantic prompts directly. | **Partially corroborated / ceiling mapped:** `L16 → L1` broke the `0/20` wall (`25–30 %`, real arithmetic), while `K = 2` interleaving failed (`0/20`, duplicated digits). Even at `Cos = 0.985` (`H29`), single-digit drift (`2594 → 2599`, `4 → 43`) capped single-channel accuracy at `25–30 %`. |
+| **`H30` → `H31a/b`** | Two-channel separation (native digits/operators on Channel A, `L16 → L1` semantics on Channel B) solves 2-variable arithmetic (`H30`: **`90–95 %`**) — stress-tested by swapping variable order (`H31a`) and adding a 3rd distractor variable (`H31b`). | **`H30` self-falsified as a 2-number heuristic:** Swapping order (`H31a`) still scored `60–70 %` via *"large minus small"*, but adding a 3rd distractor (`H31b`) collapsed uncentered `L16 → L1` to **`0–20 %`** (`5.5–8.0 %` at `N = 200`), directly motivating the centered `H34`–`H38` causal counterfactual protocol. |
 
 <p align="center">
   <img src="assets/h16_h20_layer0_overview.png" width="98%" alt="Earlier Layer-0 4x4 Cross-Family Transfer Series (H16-H20)" />
@@ -177,7 +184,18 @@ Prior to the `L16 → L1` series (`H31b`–`H38`), six explicit falsification hy
 
 ---
 
-## Reference & License
+## Citation & License
+
+If you reference these results or the `Drop-PC1` outlier-deflation ablation:
+
+```bibtex
+@misc{jasari2026platoskeybinding,
+  title={Plato's Key Beyond Factual Recall: Cross-Tokenizer Variable Binding, Rank-1 Outlier Deflation, and the Zero-Shot Boundary},
+  author={Asvet Jasari},
+  year={2026},
+  url={https://github.com/AsvetJasari/platos-key-cross-tokenizer-binding}
+}
+```
 
 Built as an empirical follow-up to:
 > Vivien Cheng, Jerry Liu, Stuart H. Sul, Yasa Baig, Morris Yau, Christopher Ré (2026). *Plato's Key: The Shared Geometry of Language Models*. https://github.com/HazyResearch/platos-key
