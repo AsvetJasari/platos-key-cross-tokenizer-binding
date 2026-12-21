@@ -154,14 +154,20 @@ The sharp contrast between calibrated binding (`62.5–75.0 %`, counterfactual s
 ---
 
 <details>
-<summary><strong>Earlier Exploratory Series (H16–H20): Why Layer-0 Failed Across Tokenizers (4×4 Matrices)</strong></summary>
+<summary><strong>Earlier Exploratory Series (H16–H20): Hypotheses Tested & Why Layer-0 Failed Across Tokenizers (4×4 Matrices)</strong></summary>
 
 <br>
 
-Prior to the `L16 → L1` series (`H31b`–`H38`), full 4×4 cross-family matrices (`Qwen3-1.7B`, `SmolLM2-1.7B`, `Phi-3.5-mini`, `Mistral-7B`) were evaluated at Layer 0 (`H16` baseline, `H17a` homonymy vs. `H17b` polysemy with DDD + Data Dictionary, `H18` base vs. instruct controls, `H19` prose/DDD/code formalization curve, `H20` Level-4 Pearl/TDA barrier).
+Prior to the `L16 → L1` series (`H31b`–`H38`), six explicit falsification hypotheses were tested at **Layer 0** across full 4×4 cross-family matrices (`Qwen3-1.7B`, `SmolLM2-1.7B`, `Phi-3.5-mini`, `Mistral-7B`, NVIDIA GB10, `bfloat16`, `enable_thinking=False`). Both positive and falsified hypotheses are reported below:
 
-- **Key negative finding motivating `H31b`–`H38`:** At Layer 0, incompatible `SentencePiece → BPE` pairs (`Phi-3.5 → Qwen3`, `Mistral-7B → Qwen3`) stayed at **`0–4 %`** across all 4×4 panels (dark blue off-diagonals below), whereas compatible BPE (`SmolLM2 → Qwen3`) climbed to **`80 %`** (`H20`) with **`64/64`** (`100 %`) trap rejection and peaked at DDD + Data Dictionary (`H19`: `47 %` vs. `13 %` prose/code).
-- Moving to centered hidden-layer transfer (`L16 → L1`) with `PlatosKey` (`s_rms` + `Drop-PC1`) in `H34`–`H38` broke through that exact Layer-0 cross-tokenizer wall (`75.0 %` on `Mistral-7B → Qwen3`, `62.5 %` on `Phi-3.5 → Qwen3`).
+| ID | Tested Hypothesis (Layer 0) | Popper Verdict & Measured Result |
+| :--- | :--- | :--- |
+| **`H16`** | Linear Layer-0 (`embed_tokens`) transfer generalizes across all 16 directed model pairs (`50` Math/Physics/C + `50` Telemetry tasks). | **Falsified across incompatible tokenizers:** Strong diagonals (`68–92 %` MPC, `89.6–100 %` Tel) and partial `SmolLM2 → Qwen3` (`24 %` MPC), but `0–4 %` MPC / `0 %` Tel across all `SentencePiece ↔ BPE` pairs. |
+| **`H17a`** | Renaming ambiguous homonyms into unambiguous **DDD + Data Dictionary** identifiers reduces subspace overlap and improves transfer. | **Corroborated (diagonals & compatible BPE):** Subspace overlap dropped `1.0 → 0.023–0.040`; diagonals rose `50.0 % → 71.7 %` (`+21.7 pp`); `SmolLM2 → Qwen3` jumped `0 % → 40.0 %` (`6/15`); `SentencePiece ↔ BPE` remained `0 %` at Layer 0. |
+| **`H17b`** | Simple Data Dictionary renaming also resolves **systematic polysemy** (overlapping sense facets like spec vs. runtime instance). | **Falsified:** Diagonals dipped (`43.3 % → 38.3 %`, `-5.0 pp`); `SmolLM2 → Qwen3` reached only `26.7 %` (`4/15`), showing polysemy is structurally harder than homonymy. |
+| **`H18`** | Post-training (`-Instruct` / RLHF) distorts Layer-0 geometry and explains the off-diagonal collapse (3×3 Base vs. Instruct matrix). | **Falsified for geometry:** Base vs. Instruct Layer-0 `fit_cos` differed by `< 0.005` (the wall comes from pretraining/tokenizer mismatch, not RLHF); without instruct tuning, structured context prompts dropped to `0/15`. |
+| **`H19`** | Cross-model accuracy rises monotonically with interface formalization: `Prose (S0) < DDD + Data Dictionary (S1) < C-Code (S2)`. | **Strict monotonicity falsified (inverted U):** On `SmolLM2 → Qwen3`, accuracy peaked at **DDD (`46.7 %`)** and fell back to `13.3 %` on both prose and C-code (punctuation/subword fragmentation hurt C syntax). |
+| **`H20`** | Adding deterministic **Level-4 Context-Map barriers** (slot/role invariants + loop-free topology) removes cross-context value leakage. | **Corroborated (within BPE & diagonals):** `SmolLM2 → Qwen3` doubled (`40 % → 80 %`), `Phi-3.5`/`Mistral` diagonals jumped `45 % → 95 %`, and **`64/64` (`100 %`)** trap tasks were blocked (vs. `35/64` hallucinated under `L1`). Still `0 %` across `SentencePiece ↔ BPE` at Layer 0 — directly motivating the move to **`L16 → L1` (`H31b`–`H38`)**. |
 
 <p align="center">
   <img src="assets/h16_h20_layer0_overview.png" width="98%" alt="Earlier Layer-0 4x4 Cross-Family Transfer Series (H16-H20)" />
