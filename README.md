@@ -24,6 +24,20 @@ Starting from an initial question on applying closed-form hidden-state transfer 
 
 ---
 
+## Experiment / Hypothesis IDs (`H31b`–`H38`)
+
+The labels `H31b`–`H38` are sequential falsification hypothesis IDs retained verbatim from the full experimental log so they match the filenames in [`results/`](results/) and the CLI flags in [`platos_key_downstream_bench.py`](platos_key_downstream_bench.py) 1:1 (earlier runs `H1`–`H30` covered Layer-0 embeddings, 4×4 cross-family baselines, and the falsification of 2-variable magnitude heuristics):
+
+- **`H31b`** — Uncentered `L16 → L1` bridge (anisotropy control: high raw cosine `0.985`, low real binding).
+- **`H33`** — Last-subword 1-token pooling on Channel B (`Centered Ridge`, `results/h34_fixed/`).
+- **`H34`** — Mean-centered semantic bridge (`Centered Ridge`) with randomized 3-variable distractor regimes and cyclic-shifted causal counterfactual swap (`N = 200`).
+- **`H35`** — Zero-shot unseen identifier holdout (`0 %` word/subword overlap with the `3,488` calibration anchors, `Centered Ridge`, `N = 200`).
+- **`H36`** — Direct benchmark against Stanford's exact `PlatosKey` ($s_{\text{rms}}$, `float64`) on `H34` (`H36a`) and `H35` (`H36b`).
+- **`H37`** — Layer sweep (`L8`, `L10`, `L12`, `L16`), `PCAProcrustes(rank=256)`, and singular-value spectrum diagnostics explaining the `Phi-3.5` collapse.
+- **`H38`** — Surgical 1-dimension outlier deflation (`Drop-PC1`) prior to unmodified `PlatosKey` ($s_{\text{rms}}$) on `H34` (`H38a`) and `H35` (`H38b`).
+
+---
+
 ## Main Results (`N = 200`, `seed = 42`, `SentencePiece L16 → BPE L1`)
 
 All models run in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdpa"`, `torch.inference_mode()`); all SVD/Procrustes fits run in `float64` on `3,488` identifier/word-end anchors. Raw JSON outputs are stored in [`results/`](results/).
