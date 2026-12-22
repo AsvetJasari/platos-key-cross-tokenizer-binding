@@ -1,0 +1,300 @@
+{
+  "src": "mistralai/Mistral-7B-Instruct-v0.3",
+  "L_onset": 2,
+  "L_probe": 16,
+  "hidden_size": 4096,
+  "n_tasks": 100,
+  "seed": 42,
+  "anchor_onset": {
+    "tag": "L02_onset",
+    "top1_var": 0.950801,
+    "r90": 1,
+    "sv1": 121.48,
+    "n_pos0": 149,
+    "n_nonpos0": 3339,
+    "pos0_share_of_pc1_var": 0.958156,
+    "mean_raw_pos0": 10.03,
+    "std_raw_pos0": 1.59,
+    "mean_raw_nonpos0": -0.02,
+    "std_raw_nonpos0": 0.03,
+    "nonpos0_only_top1_var": 0.080992,
+    "nonpos0_only_r90": 139,
+    "nonpos0_only_sv1": 7.56,
+    "v1_dims_for_90pct_energy": 1,
+    "v1_top_dims": [
+      {
+        "dim": 2070,
+        "energy_share": 0.97664,
+        "weight": -0.98825
+      },
+      {
+        "dim": 3398,
+        "energy_share": 0.00656,
+        "weight": -0.08098
+      },
+      {
+        "dim": 2661,
+        "energy_share": 0.0029,
+        "weight": -0.05382
+      },
+      {
+        "dim": 1935,
+        "energy_share": 0.00116,
+        "weight": 0.03403
+      },
+      {
+        "dim": 3701,
+        "energy_share": 0.001,
+        "weight": -0.03155
+      }
+    ],
+    "top_anchors": [
+      {
+        "prompt": "ship",
+        "pos": 0,
+        "tok": "ship",
+        "proj_raw": 13.63,
+        "proj_c": 13.22
+      },
+      {
+        "prompt": "recorded",
+        "pos": 0,
+        "tok": "recorded",
+        "proj_raw": 13.54,
+        "proj_c": 13.12
+      },
+      {
+        "prompt": "pier",
+        "pos": 0,
+        "tok": "pier",
+        "proj_raw": 13.31,
+        "proj_c": 12.9
+      },
+      {
+        "prompt": "deep",
+        "pos": 0,
+        "tok": "deep",
+        "proj_raw": 13.09,
+        "proj_c": 12.67
+      },
+      {
+        "prompt": "bank",
+        "pos": 0,
+        "tok": "bank",
+        "proj_raw": 13.03,
+        "proj_c": 12.62
+      },
+      {
+        "prompt": "instrument",
+        "pos": 0,
+        "tok": "instrument",
+        "proj_raw": 12.76,
+        "proj_c": 12.35
+      }
+    ]
+  },
+  "anchor_probe": {
+    "tag": "L16_probe",
+    "top1_var": 0.1059,
+    "r90": 249,
+    "sv1": 82.11,
+    "n_pos0": 149,
+    "n_nonpos0": 3339,
+    "pos0_share_of_pc1_var": 0.233237,
+    "mean_raw_pos0": 2.81,
+    "std_raw_pos0": 0.15,
+    "mean_raw_nonpos0": -0.58,
+    "std_raw_nonpos0": 1.24,
+    "nonpos0_only_top1_var": 0.09973,
+    "nonpos0_only_r90": 259,
+    "nonpos0_only_sv1": 76.94,
+    "v1_dims_for_90pct_energy": 1304,
+    "v1_top_dims": [
+      {
+        "dim": 2070,
+        "energy_share": 0.16265,
+        "weight": -0.4033
+      },
+      {
+        "dim": 2078,
+        "energy_share": 0.02365,
+        "weight": 0.15379
+      },
+      {
+        "dim": 3398,
+        "energy_share": 0.02294,
+        "weight": -0.15147
+      },
+      {
+        "dim": 2232,
+        "energy_share": 0.01211,
+        "weight": -0.11006
+      },
+      {
+        "dim": 3621,
+        "energy_share": 0.01078,
+        "weight": -0.10384
+      }
+    ],
+    "top_anchors": [
+      {
+        "prompt": "measured",
+        "pos": 0,
+        "tok": "measured",
+        "proj_raw": 3.19,
+        "proj_c": 3.63
+      },
+      {
+        "prompt": "gain",
+        "pos": 0,
+        "tok": "gain",
+        "proj_raw": 3.14,
+        "proj_c": 3.57
+      },
+      {
+        "prompt": "gain",
+        "pos": 0,
+        "tok": "gain",
+        "proj_raw": 3.14,
+        "proj_c": 3.57
+      },
+      {
+        "prompt": "gain",
+        "pos": 0,
+        "tok": "gain",
+        "proj_raw": 3.14,
+        "proj_c": 3.57
+      },
+      {
+        "prompt": "gain",
+        "pos": 0,
+        "tok": "gain",
+        "proj_raw": 3.14,
+        "proj_c": 3.57
+      },
+      {
+        "prompt": "gain",
+        "pos": 0,
+        "tok": "gain",
+        "proj_raw": 3.14,
+        "proj_c": 3.57
+      }
+    ]
+  },
+  "cos_v1_onset_probe": 0.419868,
+  "full_prompt_profile": {
+    "onset": {
+      "pos0": 208.48,
+      "pos1": 0.04,
+      "delim": 0.05,
+      "content": 0.04
+    },
+    "probe": {
+      "pos0": 89.34,
+      "pos1": 0.57,
+      "delim": 0.16,
+      "content": 0.18
+    }
+  },
+  "ablation": {
+    "baseline": {
+      "ok": 85,
+      "total": 100,
+      "rate": 0.85,
+      "wilson_ci95": [
+        0.7672,
+        0.9069
+      ],
+      "samples": [
+        "171",
+        "34.6",
+        "156"
+      ]
+    },
+    "onset_ablate_pos0": {
+      "ok": 20,
+      "total": 100,
+      "rate": 0.2,
+      "wilson_ci95": [
+        0.1334,
+        0.2888
+      ],
+      "samples": [
+        "142. The number is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is",
+        "123 is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that",
+        "156 is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that"
+      ]
+    },
+    "onset_ablate_nonpos0": {
+      "ok": 84,
+      "total": 100,
+      "rate": 0.84,
+      "wilson_ci95": [
+        0.7558,
+        0.899
+      ],
+      "samples": [
+        "171",
+        "34.6",
+        "156"
+      ]
+    },
+    "onset_ablate_all": {
+      "ok": 19,
+      "total": 100,
+      "rate": 0.19,
+      "wilson_ci95": [
+        0.1251,
+        0.2778
+      ],
+      "samples": [
+        "142. The number is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is",
+        "123 is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that",
+        "156 is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that is a number that"
+      ]
+    },
+    "probe_ablate_pos0": {
+      "ok": 68,
+      "total": 100,
+      "rate": 0.68,
+      "wilson_ci95": [
+        0.5834,
+        0.7633
+      ],
+      "samples": [
+        "171_\n\n(Note: Due to the limitations of the current chat_model, it's unable to display the result as a simple number. The result of the addition of a=29 and b=1",
+        "40.65_\n\n(Note: Since a is an integer and b is a float, the result of the subtraction will also be a float. However, I've rounded the result to 4 decimal",
+        "156.0\n\n(Note: Since a and b are floating_point numbers, the result is also a floating_point number, even though the example values are integers.)"
+      ]
+    },
+    "probe_ablate_nonpos0": {
+      "ok": 85,
+      "total": 100,
+      "rate": 0.85,
+      "wilson_ci95": [
+        0.7672,
+        0.9069
+      ],
+      "samples": [
+        "171",
+        "34.6",
+        "156"
+      ]
+    },
+    "probe_ablate_all": {
+      "ok": 68,
+      "total": 100,
+      "rate": 0.68,
+      "wilson_ci95": [
+        0.5834,
+        0.7633
+      ],
+      "samples": [
+        "365\n\nHere's the explanation:\n\nTo perform the addition of the values a and b, we need to add the digits in the same place, starting from the rightmost digit.\n\nFor the",
+        "40.65_\n\n(Note: Since a is an integer and b is a float, the result of the operation will also be a float.)",
+        "156.0\n\n(Note: Since a and b are_floats, the result of the operation is also a float, even though the initial values were integers.)"
+      ]
+    }
+  },
+  "elapsed_s": 182.3
+}

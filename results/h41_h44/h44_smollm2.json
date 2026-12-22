@@ -1,0 +1,300 @@
+{
+  "src": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "L_onset": 8,
+  "L_probe": 16,
+  "hidden_size": 2048,
+  "n_tasks": 100,
+  "seed": 42,
+  "anchor_onset": {
+    "tag": "L08_onset",
+    "top1_var": 0.999539,
+    "r90": 1,
+    "sv1": 298917.97,
+    "n_pos0": 135,
+    "n_nonpos0": 3353,
+    "pos0_share_of_pc1_var": 0.961305,
+    "mean_raw_pos0": 26305.54,
+    "std_raw_pos0": 478.24,
+    "mean_raw_nonpos0": 70.57,
+    "std_raw_nonpos0": 10.77,
+    "nonpos0_only_top1_var": 0.084039,
+    "nonpos0_only_r90": 258,
+    "nonpos0_only_sv1": 1838.41,
+    "v1_dims_for_90pct_energy": 1,
+    "v1_top_dims": [
+      {
+        "dim": 227,
+        "energy_share": 0.9835,
+        "weight": 0.99172
+      },
+      {
+        "dim": 749,
+        "energy_share": 0.01372,
+        "weight": 0.11715
+      },
+      {
+        "dim": 423,
+        "energy_share": 0.00071,
+        "weight": -0.02672
+      },
+      {
+        "dim": 1195,
+        "energy_share": 0.0004,
+        "weight": -0.01992
+      },
+      {
+        "dim": 318,
+        "energy_share": 0.00035,
+        "weight": 0.01859
+      }
+    ],
+    "top_anchors": [
+      {
+        "prompt": "craft",
+        "pos": 0,
+        "tok": "craft",
+        "proj_raw": 27221.66,
+        "proj_c": 26135.69
+      },
+      {
+        "prompt": "recorded",
+        "pos": 0,
+        "tok": "recorded",
+        "proj_raw": 27092.66,
+        "proj_c": 26006.7
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26963.23,
+        "proj_c": 25877.26
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26963.23,
+        "proj_c": 25877.26
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26963.23,
+        "proj_c": 25877.26
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26963.23,
+        "proj_c": 25877.26
+      }
+    ]
+  },
+  "anchor_probe": {
+    "tag": "L16_probe",
+    "top1_var": 0.998669,
+    "r90": 1,
+    "sv1": 296839.47,
+    "n_pos0": 135,
+    "n_nonpos0": 3353,
+    "pos0_share_of_pc1_var": 0.961297,
+    "mean_raw_pos0": 26193.26,
+    "std_raw_pos0": 478.13,
+    "mean_raw_nonpos0": 140.89,
+    "std_raw_nonpos0": 18.58,
+    "nonpos0_only_top1_var": 0.092792,
+    "nonpos0_only_r90": 190,
+    "nonpos0_only_sv1": 3297.94,
+    "v1_dims_for_90pct_energy": 1,
+    "v1_top_dims": [
+      {
+        "dim": 227,
+        "energy_share": 0.981,
+        "weight": 0.99046
+      },
+      {
+        "dim": 749,
+        "energy_share": 0.016,
+        "weight": 0.12651
+      },
+      {
+        "dim": 423,
+        "energy_share": 0.00075,
+        "weight": -0.02741
+      },
+      {
+        "dim": 1195,
+        "energy_share": 0.00038,
+        "weight": -0.01944
+      },
+      {
+        "dim": 318,
+        "energy_share": 0.00037,
+        "weight": 0.01914
+      }
+    ],
+    "top_anchors": [
+      {
+        "prompt": "craft",
+        "pos": 0,
+        "tok": "craft",
+        "proj_raw": 27109.13,
+        "proj_c": 25959.9
+      },
+      {
+        "prompt": "recorded",
+        "pos": 0,
+        "tok": "recorded",
+        "proj_raw": 26980.33,
+        "proj_c": 25831.11
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26850.73,
+        "proj_c": 25701.51
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26850.73,
+        "proj_c": 25701.51
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26850.73,
+        "proj_c": 25701.51
+      },
+      {
+        "prompt": "sampling",
+        "pos": 0,
+        "tok": "sampling",
+        "proj_raw": 26850.73,
+        "proj_c": 25701.51
+      }
+    ]
+  },
+  "cos_v1_onset_probe": 0.999928,
+  "full_prompt_profile": {
+    "onset": {
+      "pos0": 20125.29,
+      "pos1": 96.12,
+      "delim": 54.84,
+      "content": 53.05
+    },
+    "probe": {
+      "pos0": 20013.71,
+      "pos1": 175.7,
+      "delim": 95.24,
+      "content": 103.07
+    }
+  },
+  "ablation": {
+    "baseline": {
+      "ok": 42,
+      "total": 100,
+      "rate": 0.42,
+      "wilson_ci95": [
+        0.328,
+        0.5179
+      ],
+      "samples": [
+        "163",
+        "144",
+        "156"
+      ]
+    },
+    "onset_ablate_pos0": {
+      "ok": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.037
+      ],
+      "samples": [
+        "[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+        "Subtract. Compute the result for a and b. Reply with only the number.",
+        ""
+      ]
+    },
+    "onset_ablate_nonpos0": {
+      "ok": 79,
+      "total": 100,
+      "rate": 0.79,
+      "wilson_ci95": [
+        0.7002,
+        0.8583
+      ],
+      "samples": [
+        "The result of the operation a=29, b=142 is 161.",
+        "The result of the subtraction operation is: 144.",
+        "The result of the operation is 156."
+      ]
+    },
+    "onset_ablate_all": {
+      "ok": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.037
+      ],
+      "samples": [
+        "\n[Operation: Addition]\n\n[Reply with Only the Number]\n\n[Number]\n\n[Number]\n\n[Number]\n\n[Number]\n\n[Number]\n\n[Number]\n\n",
+        "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
+        "\n[HUFQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
+      ]
+    },
+    "probe_ablate_pos0": {
+      "ok": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.037
+      ],
+      "samples": [
+        "Reply with only the number.",
+        "Reply with only the number.",
+        "Reply with only the number."
+      ]
+    },
+    "probe_ablate_nonpos0": {
+      "ok": 48,
+      "total": 100,
+      "rate": 0.48,
+      "wilson_ci95": [
+        0.3846,
+        0.5768
+      ],
+      "samples": [
+        "The result of the operation is 171.",
+        "The result of the subtraction operation is 44.",
+        "156"
+      ]
+    },
+    "probe_ablate_all": {
+      "ok": 1,
+      "total": 100,
+      "rate": 0.01,
+      "wilson_ci95": [
+        0.0018,
+        0.0545
+      ],
+      "samples": [
+        "Reply with only the number.",
+        "Reply with only the number.",
+        "Reply with only the number."
+      ]
+    }
+  },
+  "elapsed_s": 48.4
+}

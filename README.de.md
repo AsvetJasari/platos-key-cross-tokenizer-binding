@@ -6,7 +6,7 @@
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer-Variablenbindung und Phi-3.5 Rank-1-Ausreißer-Spike (H31b–H38)" />
 </p>
 
-Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H40`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H44`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
 
 Ausgehend von der Frage, wie weit sich gradientenfreier Hidden-State-Transfer *über einzelnen Faktenabruf hinaus* auf strukturierte Rechenaufgaben anwenden lässt, prüft dieses Repository **Cross-Tokenizer-Multi-Variable-Binding** (`SentencePiece L16 → BPE L1`) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`) — im direkten Vergleich zwischen zentrierter Ridge-Regression und Stanfords exakter **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -50,6 +50,10 @@ Die Kennungen `H31b`–`H38` sind fortlaufende Falsifikations-Hypothesen aus dem
 - **`H38`** — Chirurgische 1-Dimensions-Deflation (`Drop-PC1`) vor unverändertem `PlatosKey` ($s_{\text{rms}}$) auf `H34` (`H38a`) und `H35` (`H38b`).
 - **`H39`** — Volle 3×3-Retention-Matrix (`Mistral-7B`, `Phi-3.5-mini`, `Qwen3-1.7B`, inkl. Rückrichtung `BPE → SentencePiece`) plus 4. Instruct-Familie `SmolLM2-1.7B-Instruct` (`results/h39_h40/`).
 - **`H40`** — Transitives Chaining $f_{BC} \circ f_{AB}$ (`--mid-model` / `--mid-drop-pc1`) über alle 6 geordneten Tripel ohne Ausführung von Modell $B$ (`results/h39_h40/`).
+- **`H41`** — Schicht-Scan `L0..L_max` über Base- & Instruct-Modelle (`H41a`) + Top-$k$-Deflation-Sweep `k = 2, 5, 10` (`H41b`, `results/h41_h44/`).
+- **`H42`** — `8×`-Skalierungstest auf `Qwen/Qwen3-14B` (`d = 5120`, `L20 → L1` in `Qwen3-1.7B` und `Mistral-7B`, `N = 200`, `results/h41_h44/`).
+- **`H43`** — Kausaler Operator-/Verb-Transfer (`addition` / `subtraction` / `maximum`, `N = 200`, `results/h41_h44/`).
+- **`H44`** — Mechanistische `PC1`-Anatomie (Neuron-Koordinaten, Position-0-Konzentration, Residual-Persistenz) + kausale interne Ablation (`pos0` vs. `pos>0` an `L_onset` und `L16`, `N = 100`, `results/h41_h44/`).
 
 ---
 
@@ -93,6 +97,23 @@ Direkt analog zu **Figure 7** (Retention gegen Within-Model) und **Abschnitt 4.2
 
 - **`H39` (4-Familien-Allgemeinheit & Zwei-Wege-Symmetrie):** `SmolLM2 → Qwen3` springt von **`3,5 %` auf `83,5 %`** (`131,5 %` Retention, Null `0,5 %`, Swap `68,0 %`), die Rückrichtung `Qwen3 → Mistral` (`BPE → SentencePiece`) von **`0,0 %` auf `75,5 %`** (`114,4 %` Retention, Swap-Retention `103,2 %` vs. `Mistral → Mistral` `66,0 %` / Swap `31,5 %`), `Phi-3.5 → Mistral` von **`0,5 %` auf `69,5 %`** (`105,3 %` Retention) — und selbst Within-Model bricht ohne `Drop-PC1` ein (`Qwen3 → Qwen3`: `5,0 % → 63,5 %`, `Phi-3.5 → Phi-3.5`: `7,5 % → 53,5 %`). Als Empfänger hat `Phi-3.5` ein sauberes `L1`-Spektrum (`r90 = 60`), aber eine niedrigere Gesamt-Obergrenze (`Mistral → Phi-3.5`: `39,0 %` = `72,9 %` Retention; `Qwen3 → Phi-3.5`: `27,0 %` = `50,5 %` Retention).
 - **`H40` (alle 6 Tripel $A \to B \to C$ ohne $B$):** **5 von 6 Tripeln** halten **`96,7–122,2 %`** der direkten $A \to C$-Leistung (`Phi-3.5 → Mistral → Qwen3`: `67,5 %` = `108,0 %`; `Qwen3 → Phi-3.5 → Mistral`: `75,0 %` = `99,3 %`; `Phi-3.5 → Qwen3 → Mistral`: `67,5 %` = `97,1 %`; `Mistral → Phi-3.5 (--mid-drop-pc1) → Qwen3`: `72,5 %`, Swap **`70,5 %` = `+14,5 pp`** ggü. roh `56,0 %`). Nur das schmale Engpass-Tripel `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` fällt als saubere Falsifikation auf **`14,5 %`** (`37,2 %` von direkt `39,0 %`).
+
+---
+
+## Mechanistische Ursache, 14B-Skala & Operator-Transfer (`H41`–`H44`)
+
+<p align="center">
+  <img src="assets/h41_h44_pc1_anatomy_scale_ops.png" width="98%" alt="Pretraining PC1-Ursprung (H41a/H42), 14B-Skala & kausaler Operator-Transfer (H42/H43) und kausale pos0 vs pos>0 Ablation (H44b)" />
+</p>
+
+Sämtliche `31` Roh-JSONs zu `H41`–`H44` liegen unter [`results/h41_h44/`](results/h41_h44/):
+
+- **`H41a` (Pretraining-Ursprung über alle 4 Familien inkl. `Mistral`):** Alle 8 getesteten Modelle (Base, Instruct und `Qwen3-14B`) zünden den `r90 = 1`-Sprung in einer einzigen frühen Pretraining-Schicht — Base und Instruct jeweils auf **exakt derselben Schicht** (`Mistral L02`, `Phi-3.5 L03`, `Qwen3-1.7B L03`, `Qwen3-14B L07`, `SmolLM2 L08`). `Mistral` erschien in `L16` nur deshalb sauber, weil der Spike nach `L03/L04` abklingt, während er bei den anderen Familien über `67–84 %` der Netzwerktiefe bestehen bleibt. Im Top-$k$-Sweep (`H41b`) ist `val_cCos` bei exakt **`k = 1`** maximal; ab `k = 10` bricht die Genauigkeit überall um `16–31 pp` ein.
+- **`H42` (`8×`-Skala `Qwen3-14B`, `d = 5120`, `L20 → L1`, `N = 200`):** Auch bei `14B` liegen `33` von `41` Schichten auf `r90 = 1` (`L07..L39`, `L20`: `top1_var = 99,89 %`). Roh bricht `14B → 1.7B` auf `7,0 %` und `14B → Mistral-7B` auf `0,0 %` zusammen; mit `Drop-PC1` springt `14B → 1.7B` auf **`73,0 %`** (`115,0 %` Retention, Null `0,5 %`, Swap `67,5 %`) und `14B → Mistral-7B` (`BPE → SP`) auf **`68,0 %`** (`103,0 %` Retention, Swap `34,5 %`).
+- **`H43` (Kausaler Operator-Transfer: `addition` / `subtraction` / `maximum`, `N = 200`):** Bei fixierten Zahlen (`a = 29; b = 142`) schaltet die Counterfactual-Injektion des Operator-Vektors den Empfänger in **`80,5–99,0 %`** der Fälle kausal um (`Mistral → Qwen3` roh `99,0 %`; `Phi-3.5 → Qwen3` roh `28,5 %` → **`Drop-PC1` `93,5 %`**; `SmolLM2 → Qwen3` `95,5 %`; `Qwen3 → Mistral` `BPE → SP` `80,5 %`). *(Methoden-Hinweis: `cf_orig = 15,5–17,0 %` stammt aus Operanden-Echo bei `maximum` im Substring-Matcher `match_number`, z. B. `156` in `86 + 156 = 242`; auf `addition`/`subtraction` liegt der alte Operator bei `0–1 / 67`.)*
+- **`H44` (Das „Weshalb“ — kausale Doppel-Dissoziation als Position-0-Attention-Sink, `N = 100`):** Direkt anknüpfend an **Referenz `[62]`** (Sun et al., COLM 2024) in *Plato's Key* zeigt `H44`, dass `PC1` auf **`1–3` festen Neuronen** liegt (`SmolLM2 dim 227`: `98,4 %`; `Qwen3 dim 1793`: `72,5 %`; `Phi-3.5 dim 525`: `51,6 %`; `Mistral L02 dim 2070`: `97,7 %`), ungedreht durch den Residual-Stream läuft (`|cos(v1_on, v1_16)| = 0,995–0,9999`) und auf **Token Position `0`** um Faktor `200×–7.300×` stärker ausschlägt als auf Inhaltstokens (`~4 %` `pos0`-Anker tragen `94,2–96,1 %` der `PC1`-Varianz). Kausale Ablation im laufenden Modell:
+  - **Nur `pos 0` kappen:** Totalabsturz in Wiederholungsschleifen (`Qwen3 L03/L16`: **`98 % → 0 %`**; `SmolLM2 L08/L16`: **`42 % → 0 %`**; `Phi-3.5 L03/L16`: **`86 % → 5 % / 25 %`**; `Mistral L02`: **`85 % → 20 %`**).
+  - **Alle `pos > 0` kappen:** Praktisch verlustfrei (`Qwen3`: **`98 % / 97 %`**; `Phi-3.5`: **`83 % / 84 %`**; `Mistral`: **`84 % / 85 %`**; bei `SmolLM2` Formatwechsel zu ganzen Sätzen mit Operanden-Echo `79 % / 48 %`). Damit ist sowohl die Ursache des `s_rms`-Kollapses als auch die Verlustfreiheit von `Drop-PC1` auf übertragenen `pos > 0`-Tokens direkt bewiesen.
 
 ---
 

@@ -1,0 +1,106 @@
+{
+  "src": "Qwen/Qwen3-1.7B",
+  "tgt": "mistralai/Mistral-7B-Instruct-v0.3",
+  "h24_hidden_bridge": {
+    "L_src": 16,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "fit_method": "platos_key_drop_pc1",
+    "drop_pc_k": 10,
+    "h33_last_token_pool": false,
+    "n_tasks": 200,
+    "seed": 42,
+    "h34_null_control": true,
+    "h35_unseen_vars": false,
+    "fit_cos": 0.623,
+    "val_centered_cos": 0.5804,
+    "src_top1_var": 0.99773,
+    "src_r90": 1,
+    "tgt_top1_var": 0.207266,
+    "tgt_r90": 67,
+    "level4_barrier": {
+      "ok": 118,
+      "total": 200,
+      "rate": 0.59,
+      "wilson_ci95": [
+        0.5208,
+        0.6558
+      ],
+      "by_domain": {
+        "signal": [
+          55,
+          67
+        ],
+        "textil": [
+          30,
+          67
+        ],
+        "politik": [
+          33,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          55,
+          67
+        ],
+        "middle": [
+          30,
+          67
+        ],
+        "smallest": [
+          33,
+          66
+        ]
+      }
+    },
+    "level4_barrier_null_ctrl": {
+      "ok": 5,
+      "total": 200,
+      "rate": 0.025,
+      "wilson_ci95": [
+        0.0107,
+        0.0572
+      ],
+      "by_domain": {
+        "signal": [
+          0,
+          67
+        ],
+        "textil": [
+          1,
+          67
+        ],
+        "politik": [
+          4,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          0,
+          67
+        ],
+        "middle": [
+          1,
+          67
+        ],
+        "smallest": [
+          4,
+          66
+        ]
+      },
+      "ok_counterfactual_shifted": 68,
+      "shifted_rate": 0.34,
+      "shifted_wilson_ci95": [
+        0.2779,
+        0.4081
+      ]
+    }
+  },
+  "elapsed_s": 191.2
+}

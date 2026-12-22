@@ -1,0 +1,300 @@
+{
+  "src": "Qwen/Qwen3-1.7B",
+  "L_onset": 3,
+  "L_probe": 16,
+  "hidden_size": 2048,
+  "n_tasks": 100,
+  "seed": 42,
+  "anchor_onset": {
+    "tag": "L03_onset",
+    "top1_var": 0.999888,
+    "r90": 1,
+    "sv1": 174877.47,
+    "n_pos0": 139,
+    "n_nonpos0": 3349,
+    "pos0_share_of_pc1_var": 0.951167,
+    "mean_raw_pos0": 15065.82,
+    "std_raw_pos0": 496.45,
+    "mean_raw_nonpos0": 8.06,
+    "std_raw_nonpos0": 293.0,
+    "nonpos0_only_top1_var": 0.991816,
+    "nonpos0_only_r90": 1,
+    "nonpos0_only_sv1": 16956.15,
+    "v1_dims_for_90pct_energy": 2,
+    "v1_top_dims": [
+      {
+        "dim": 1793,
+        "energy_share": 0.71761,
+        "weight": 0.84712
+      },
+      {
+        "dim": 1999,
+        "energy_share": 0.27876,
+        "weight": 0.52798
+      },
+      {
+        "dim": 1401,
+        "energy_share": 0.00276,
+        "weight": 0.0525
+      },
+      {
+        "dim": 393,
+        "energy_share": 0.0001,
+        "weight": -0.01008
+      },
+      {
+        "dim": 1485,
+        "energy_share": 7e-05,
+        "weight": 0.00811
+      }
+    ],
+    "top_anchors": [
+      {
+        "prompt": "instrument",
+        "pos": 0,
+        "tok": "instrument",
+        "proj_raw": 16155.03,
+        "proj_c": 15546.91
+      },
+      {
+        "prompt": "mouth",
+        "pos": 0,
+        "tok": "mouth",
+        "proj_raw": 16100.32,
+        "proj_c": 15492.19
+      },
+      {
+        "prompt": "probe",
+        "pos": 0,
+        "tok": "probe",
+        "proj_raw": 15869.48,
+        "proj_c": 15261.36
+      },
+      {
+        "prompt": "frequency",
+        "pos": 0,
+        "tok": "frequency",
+        "proj_raw": 15781.23,
+        "proj_c": 15173.11
+      },
+      {
+        "prompt": "frequency",
+        "pos": 0,
+        "tok": "frequency",
+        "proj_raw": 15781.23,
+        "proj_c": 15173.11
+      },
+      {
+        "prompt": "frequency",
+        "pos": 0,
+        "tok": "frequency",
+        "proj_raw": 15781.23,
+        "proj_c": 15173.11
+      }
+    ]
+  },
+  "anchor_probe": {
+    "tag": "L16_probe",
+    "top1_var": 0.99773,
+    "r90": 1,
+    "sv1": 174144.34,
+    "n_pos0": 139,
+    "n_nonpos0": 3349,
+    "pos0_share_of_pc1_var": 0.951179,
+    "mean_raw_pos0": 15064.91,
+    "std_raw_pos0": 496.48,
+    "mean_raw_nonpos0": 70.26,
+    "std_raw_nonpos0": 291.59,
+    "nonpos0_only_top1_var": 0.807383,
+    "nonpos0_only_r90": 17,
+    "nonpos0_only_sv1": 16874.97,
+    "v1_dims_for_90pct_energy": 2,
+    "v1_top_dims": [
+      {
+        "dim": 1793,
+        "energy_share": 0.72491,
+        "weight": 0.85142
+      },
+      {
+        "dim": 1999,
+        "energy_share": 0.27139,
+        "weight": 0.52095
+      },
+      {
+        "dim": 1401,
+        "energy_share": 0.00264,
+        "weight": 0.05135
+      },
+      {
+        "dim": 1485,
+        "energy_share": 0.00011,
+        "weight": 0.01067
+      },
+      {
+        "dim": 393,
+        "energy_share": 0.0001,
+        "weight": -0.00988
+      }
+    ],
+    "top_anchors": [
+      {
+        "prompt": "instrument",
+        "pos": 0,
+        "tok": "instrument",
+        "proj_raw": 16154.28,
+        "proj_c": 15486.47
+      },
+      {
+        "prompt": "mouth",
+        "pos": 0,
+        "tok": "mouth",
+        "proj_raw": 16099.38,
+        "proj_c": 15431.57
+      },
+      {
+        "prompt": "probe",
+        "pos": 0,
+        "tok": "probe",
+        "proj_raw": 15868.56,
+        "proj_c": 15200.75
+      },
+      {
+        "prompt": "frequency",
+        "pos": 0,
+        "tok": "frequency",
+        "proj_raw": 15780.48,
+        "proj_c": 15112.67
+      },
+      {
+        "prompt": "frequency",
+        "pos": 0,
+        "tok": "frequency",
+        "proj_raw": 15780.48,
+        "proj_c": 15112.67
+      },
+      {
+        "prompt": "frequency",
+        "pos": 0,
+        "tok": "frequency",
+        "proj_raw": 15780.48,
+        "proj_c": 15112.67
+      }
+    ]
+  },
+  "cos_v1_onset_probe": 0.999923,
+  "full_prompt_profile": {
+    "onset": {
+      "pos0": 17079.61,
+      "pos1": 3.15,
+      "delim": 3.77,
+      "content": 2.32
+    },
+    "probe": {
+      "pos0": 17078.61,
+      "pos1": 49.07,
+      "delim": 39.55,
+      "content": 36.82
+    }
+  },
+  "ablation": {
+    "baseline": {
+      "ok": 98,
+      "total": 100,
+      "rate": 0.98,
+      "wilson_ci95": [
+        0.93,
+        0.9945
+      ],
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "The result of the maximum operation on a = 86 and b = 156 is:\n\n**156**"
+      ]
+    },
+    "onset_ablate_pos0": {
+      "ok": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.037
+      ],
+      "samples": [
+        "\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas",
+        "\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n",
+        "\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas"
+      ]
+    },
+    "onset_ablate_nonpos0": {
+      "ok": 98,
+      "total": 100,
+      "rate": 0.98,
+      "wilson_ci95": [
+        0.93,
+        0.9945
+      ],
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "The result of the maximum operation on a = 86 and b = 156 is:\n\n**156**"
+      ]
+    },
+    "onset_ablate_all": {
+      "ok": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.037
+      ],
+      "samples": [
+        "\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n\u00e1ticas.\n\n",
+        "",
+        "\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas\u00e1ticas"
+      ]
+    },
+    "probe_ablate_pos0": {
+      "ok": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.037
+      ],
+      "samples": [
+        "#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if",
+        "#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if",
+        "#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if"
+      ]
+    },
+    "probe_ablate_nonpos0": {
+      "ok": 97,
+      "total": 100,
+      "rate": 0.97,
+      "wilson_ci95": [
+        0.9155,
+        0.9897
+      ],
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "The result of the maximum operation on $ a = 86 $ and $ b = 156 $ is:\n\n$$\n\\boxed{156}\n$$"
+      ]
+    },
+    "probe_ablate_all": {
+      "ok": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.037
+      ],
+      "samples": [
+        "#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if",
+        "#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if",
+        "#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if#if"
+      ]
+    }
+  },
+  "elapsed_s": 48.8
+}

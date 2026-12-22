@@ -1,0 +1,117 @@
+{
+  "src": "mistralai/Mistral-7B-Instruct-v0.3",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key",
+  "drop_pc_k": 1,
+  "src_top1_var": 0.117341,
+  "src_r90": 178,
+  "train_cCos": 0.7711,
+  "val_cCos": 0.7416,
+  "n_tasks": 200,
+  "seed": 42,
+  "native_baseline": {
+    "ok_orig": 195,
+    "total": 200,
+    "rate_orig": 0.975,
+    "wilson_ci95_orig": [
+      0.9428,
+      0.9893
+    ],
+    "ok_swap": 33,
+    "rate_swap": 0.165,
+    "wilson_ci95_swap": [
+      0.12,
+      0.2227
+    ],
+    "by_op": {
+      "addition": [
+        66,
+        67
+      ],
+      "subtraction": [
+        63,
+        67
+      ],
+      "maximum": [
+        66,
+        66
+      ]
+    },
+    "samples": [
+      "29 + 142 = 171",
+      "123 - 87 = 36",
+      "The result of the maximum operation on a = 86 and b = 156 is:\n\n**156**"
+    ]
+  },
+  "op_transfer": {
+    "ok_orig": 198,
+    "total": 200,
+    "rate_orig": 0.99,
+    "wilson_ci95_orig": [
+      0.9643,
+      0.9973
+    ],
+    "ok_swap": 38,
+    "rate_swap": 0.19,
+    "wilson_ci95_swap": [
+      0.1417,
+      0.25
+    ],
+    "by_op": {
+      "addition": [
+        67,
+        67
+      ],
+      "subtraction": [
+        65,
+        67
+      ],
+      "maximum": [
+        66,
+        66
+      ]
+    },
+    "samples": [
+      "29 + 142 = 171",
+      "123 - 87 = 36",
+      "The result of the maximum operation on a = 86 and b = 156 is:\n\n**156**"
+    ]
+  },
+  "op_cf_swap": {
+    "ok_orig": 34,
+    "total": 200,
+    "rate_orig": 0.17,
+    "wilson_ci95_orig": [
+      0.1243,
+      0.2282
+    ],
+    "ok_swap": 198,
+    "rate_swap": 0.99,
+    "wilson_ci95_swap": [
+      0.9643,
+      0.9973
+    ],
+    "by_op": {
+      "addition": [
+        0,
+        67
+      ],
+      "subtraction": [
+        0,
+        67
+      ],
+      "maximum": [
+        34,
+        66
+      ]
+    },
+    "samples": [
+      "29 - 142 = -113\n\n-113",
+      "Let's compute the result of the operation \"maximum\" for the numbers a = 123 and b = 87.\n\nThe \"maximum\" operation returns the larger of the two numbers.\n\nSo, the result is:\n\n**1",
+      "86 + 156 = 242"
+    ]
+  },
+  "elapsed_s": 162.7
+}

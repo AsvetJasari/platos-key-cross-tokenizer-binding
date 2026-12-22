@@ -1,0 +1,117 @@
+{
+  "src": "Qwen/Qwen3-1.7B",
+  "tgt": "mistralai/Mistral-7B-Instruct-v0.3",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key_drop_pc1",
+  "drop_pc_k": 1,
+  "src_top1_var": 0.998453,
+  "src_r90": 1,
+  "train_cCos": 0.7614,
+  "val_cCos": 0.7324,
+  "n_tasks": 200,
+  "seed": 42,
+  "native_baseline": {
+    "ok_orig": 169,
+    "total": 200,
+    "rate_orig": 0.845,
+    "wilson_ci95_orig": [
+      0.7884,
+      0.8886
+    ],
+    "ok_swap": 1,
+    "rate_swap": 0.005,
+    "wilson_ci95_swap": [
+      0.0009,
+      0.0278
+    ],
+    "by_op": {
+      "addition": [
+        66,
+        67
+      ],
+      "subtraction": [
+        37,
+        67
+      ],
+      "maximum": [
+        66,
+        66
+      ]
+    },
+    "samples": [
+      "171",
+      "34.6\n\nHere's the explanation:\n\n1. Convert both a and b to floating point numbers since one of them is an integer and the other is a float.\n2. Perform the subtr",
+      "156"
+    ]
+  },
+  "op_transfer": {
+    "ok_orig": 168,
+    "total": 200,
+    "rate_orig": 0.84,
+    "wilson_ci95_orig": [
+      0.7829,
+      0.8843
+    ],
+    "ok_swap": 5,
+    "rate_swap": 0.025,
+    "wilson_ci95_swap": [
+      0.0107,
+      0.0572
+    ],
+    "by_op": {
+      "addition": [
+        65,
+        67
+      ],
+      "subtraction": [
+        37,
+        67
+      ],
+      "maximum": [
+        66,
+        66
+      ]
+    },
+    "samples": [
+      "The result of adding 29 and 142 is 171.",
+      "The result of the operation is 336.",
+      "The maximum of 86 and 156 is 156."
+    ]
+  },
+  "op_cf_swap": {
+    "ok_orig": 31,
+    "total": 200,
+    "rate_orig": 0.155,
+    "wilson_ci95_orig": [
+      0.1114,
+      0.2116
+    ],
+    "ok_swap": 161,
+    "rate_swap": 0.805,
+    "wilson_ci95_swap": [
+      0.7446,
+      0.8539
+    ],
+    "by_op": {
+      "addition": [
+        1,
+        67
+      ],
+      "subtraction": [
+        0,
+        67
+      ],
+      "maximum": [
+        30,
+        66
+      ]
+    },
+    "samples": [
+      "113",
+      "The maximum of 123 and 87 is 123.",
+      "The result of adding 86 and 156 is 242."
+    ]
+  },
+  "elapsed_s": 210.2
+}
