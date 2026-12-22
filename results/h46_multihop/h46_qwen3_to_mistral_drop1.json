@@ -1,0 +1,90 @@
+{
+  "src": "Qwen/Qwen3-1.7B",
+  "tgt": "mistralai/Mistral-7B-Instruct-v0.3",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key_drop_pc1",
+  "drop_pc_k": 1,
+  "train_cCos": 0.7993,
+  "val_cCos": 0.7601,
+  "n_tasks": 200,
+  "seed": 42,
+  "results": {
+    "native_baseline": {
+      "ok_target": 58,
+      "rate_target": 0.29,
+      "ci95_target": [
+        0.2315,
+        0.3564
+      ],
+      "ok_orig": 58,
+      "rate_orig": 0.29,
+      "samples": [
+        "The final number is 229.",
+        "The final number is 188.",
+        "The final number is 137."
+      ]
+    },
+    "two_hop_transfer": {
+      "ok_target": 70,
+      "rate_target": 0.35,
+      "ci95_target": [
+        0.2873,
+        0.4184
+      ],
+      "ok_orig": 70,
+      "rate_orig": 0.35,
+      "samples": [
+        "The result is 229.",
+        "The result is 252.",
+        "The result is 137."
+      ]
+    },
+    "swap_hop1_only": {
+      "ok_target": 65,
+      "rate_target": 0.325,
+      "ci95_target": [
+        0.2639,
+        0.3927
+      ],
+      "ok_orig": 18,
+      "rate_orig": 0.09,
+      "samples": [
+        "The result is 229.",
+        "The result is 188.",
+        "The final number is 177."
+      ]
+    },
+    "swap_hop2_only": {
+      "ok_target": 64,
+      "rate_target": 0.32,
+      "ci95_target": [
+        0.2593,
+        0.3875
+      ],
+      "ok_orig": 1,
+      "rate_orig": 0.005,
+      "samples": [
+        "The result is 149.",
+        "The result is 252.",
+        "The result is 95 - 38 = 57."
+      ]
+    },
+    "swap_both_hops": {
+      "ok_target": 62,
+      "rate_target": 0.31,
+      "ci95_target": [
+        0.25,
+        0.3772
+      ],
+      "ok_orig": 10,
+      "rate_orig": 0.05,
+      "samples": [
+        "The result is 149.",
+        "The result is 113 - 64 = 49.",
+        "The result is 127."
+      ]
+    }
+  },
+  "elapsed_s": 256.0
+}

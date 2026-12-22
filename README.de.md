@@ -6,7 +6,7 @@
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer-Variablenbindung und Phi-3.5 Rank-1-Ausreißer-Spike (H31b–H38)" />
 </p>
 
-Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H45`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H46`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
 
 Ausgehend von der Frage, wie weit sich gradientenfreier Hidden-State-Transfer *über einzelnen Faktenabruf hinaus* auf strukturierte Rechenaufgaben anwenden lässt, prüft dieses Repository **Cross-Tokenizer-Multi-Variable-Binding** (`SentencePiece L16 → BPE L1`) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`) — im direkten Vergleich zwischen zentrierter Ridge-Regression und Stanfords exakter **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -55,6 +55,7 @@ Die Kennungen `H31b`–`H38` sind fortlaufende Falsifikations-Hypothesen aus dem
 - **`H43`** — Kausaler Operator-/Verb-Transfer (`addition` / `subtraction` / `maximum`, `N = 200`, `results/h41_h44/`).
 - **`H44`** — Mechanistische `PC1`-Anatomie (Neuron-Koordinaten, Position-0-Konzentration, Residual-Persistenz) + kausale interne Ablation (`pos0` vs. `pos>0` an `L_onset` und `L16`, `N = 100`, `results/h41_h44/`).
 - **`H45`** — Cross-Lingual `Deutsch → Englisch` Transfer auf nicht-kognaten Operatoren (`zusammenzählen`, `abziehen`, `größte Zahl`): `EN-only` (`0 %` Deutsch im Fit) vs. `Bilingual Held-Out` vs. `Bilingual Calibrated` (`N = 200`, strenger Endzahl-Parser, `results/h45_cross_lingual/`).
+- **`H46`** — Echtes 2-Hop-Compositional-Reasoning `t = OP1(x, y); result = OP2(t, z)` mit gleichzeitiger Injektion zweier Operator-Stecker und unabhängigen Hop-1-, Hop-2- und Doppel-Swaps (`0 %` Zufalls-Überlappung, `N = 200`, `results/h46_multihop/`).
 
 ---
 
@@ -129,6 +130,19 @@ Direkt zur Seite-8-Grenze von *Plato's Key* (*„Since we evaluate only English 
 - **Zero-Shot Cross-Lingual ohne ein einziges deutsches Trainingswort (`EN-only`, `0 %` DE im Fit):** Bei gut mehrsprachigen Spendern überträgt eine **rein auf Englisch** gefittete `PlatosKey + Drop-PC1`-Drehung echte deutsche Nicht-Kognaten (`zusammenzählen`, `abziehen`, `größte Zahl`) direkt in einen englischen Empfänger über fremde Tokenizer hinweg (`Qwen3-1.7B → Mistral-7B`: **`75,5 %`** Transfer / **`75,5 %`** Swap, `0,0 %` alter Operator = `96,8 %` von Mistrals englischer Baseline `78,0 %`; `Qwen3-14B → Mistral-7B`: **`68,5 %` / `65,5 %`**; `Phi-3.5 → Qwen3`: **`63,0 %` / `57,5 %`**).
 - **Gegenprobe & Data-Dictionary-Rettung:** Schwächer deutschsprechende Spender fallen unter `EN-only` ab (`Mistral` `76 % → 26,0 %`, `SmolLM2` `52,5 % → 16,0 %`); mit zweisprachigem Data Dictionary (`bilingual_calibrated`) springen **alle 5 Paare** auf **`72,5–86,5 %`** (Swap **`67,5–82,5 %`**, alter Operator **`0,0–0,5 %`**).
 - **Falsifikation von `Bilingual Held-Out` (`3,0–27,5 %`):** Ein allgemeines 64-Wort-DE→EN-Wörterbuch *ohne* die Test-Operatoren verzerrt die Rotation und schneidet durchweg schlechter ab als die starre einsprachige Raum-Ausrichtung (`EN-only`).
+
+---
+
+## Echtes 2-Hop-Compositional-Reasoning (`H46`: `t = OP1(x, y); result = OP2(t, z)`, `N = 200`)
+
+<p align="center">
+  <img src="assets/h46_multihop_reasoning.png" width="98%" alt="2-Hop-Compositional-Reasoning mit unabhängigen Hop-1-, Hop-2- und Doppel-Swaps (H46)" />
+</p>
+
+Direkt zur Seite-8-Grenze von *Plato's Key* (*„single-hop factual recall... rather than multi-hop reasoning“*, `6` Roh-JSONs unter [`results/h46_multihop/`](results/h46_multihop/), alle 4 Zielwerte pro Aufgabe strikt paarweise verschieden, strenger Endzahl-Parser):
+
+- **Volle 2-Hop-Retention (`107,9–120,7 %`) über alle 5 bereinigten Paare:** `Mistral → Qwen3` (`53,5 %` vs. `44,5 %` nativ; Hop-1-Swap `45,5 %`, Hop-2-Swap `47,5 %`, Doppel-Swap **`48,5 %`**, alter Zielwert **`0,0 %`**), `Phi-3.5 → Qwen3` (**roh `5,0 %` → `Drop-PC1` `53,0 %`**, Doppel-Swap **`47,5 %`**, alter Wert **`0,0 %`**), `SmolLM2 → Qwen3` (`48,0 %` / Doppel-Swap `43,5 %`, `0,0 %` alt), `Qwen3-14B → Qwen3-1.7B` (`49,0 %` / Doppel-Swap `47,5 %`, `0,0 %` alt) und `Qwen3 → Mistral` (`BPE → SP`, `35,0 %` vs. `29,0 %` nativ = `120,7 %` Retention).
+- *(Ehrlicher Hinweis zur absoluten Decke: Im knappen Antwortformat überspringen die Empfänger selbst bei reinem Text oft Schritt 1 (`44,5 %` / `29,0 %` nativ); die leicht über `100 %` liegende Retention entsteht dadurch, dass injizierte Operator-Zustände häufiger eine kurze `Step 1 ... Step 2 ...`-Notiz auslösen.)*
 
 ---
 

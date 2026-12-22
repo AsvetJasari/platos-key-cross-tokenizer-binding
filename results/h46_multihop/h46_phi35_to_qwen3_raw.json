@@ -1,0 +1,90 @@
+{
+  "src": "microsoft/Phi-3.5-mini-instruct",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key",
+  "drop_pc_k": 1,
+  "train_cCos": 0.1637,
+  "val_cCos": 0.1428,
+  "n_tasks": 200,
+  "seed": 42,
+  "results": {
+    "native_baseline": {
+      "ok_target": 89,
+      "rate_target": 0.445,
+      "ci95_target": [
+        0.3778,
+        0.5143
+      ],
+      "ok_orig": 89,
+      "rate_orig": 0.445,
+      "samples": [
+        "104 + 90 = 194",
+        "75 - 64 = 11; 11 + 113 = 124. The result is 124.",
+        "73"
+      ]
+    },
+    "two_hop_transfer": {
+      "ok_target": 10,
+      "rate_target": 0.05,
+      "ci95_target": [
+        0.0274,
+        0.0896
+      ],
+      "ok_orig": 10,
+      "rate_orig": 0.05,
+      "samples": [
+        "104",
+        "113",
+        "123"
+      ]
+    },
+    "swap_hop1_only": {
+      "ok_target": 12,
+      "rate_target": 0.06,
+      "ci95_target": [
+        0.0347,
+        0.1019
+      ],
+      "ok_orig": 17,
+      "rate_orig": 0.085,
+      "samples": [
+        "120",
+        "128",
+        "123"
+      ]
+    },
+    "swap_hop2_only": {
+      "ok_target": 12,
+      "rate_target": 0.06,
+      "ci95_target": [
+        0.0347,
+        0.1019
+      ],
+      "ok_orig": 10,
+      "rate_orig": 0.05,
+      "samples": [
+        "104",
+        "488",
+        "123"
+      ]
+    },
+    "swap_both_hops": {
+      "ok_target": 7,
+      "rate_target": 0.035,
+      "ci95_target": [
+        0.0171,
+        0.0705
+      ],
+      "ok_orig": 23,
+      "rate_orig": 0.115,
+      "samples": [
+        "350",
+        "128",
+        "123"
+      ]
+    }
+  },
+  "elapsed_s": 177.8
+}

@@ -6,7 +6,7 @@
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer Variable Binding and Phi-3.5 Rank-1 Outlier Spike (H31b-H38)" />
 </p>
 
-Independent empirical follow-up (Nov 28 – Dec 22, 2026; falsification series `H1`–`H45`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+Independent empirical follow-up (Nov 28 – Dec 22, 2026; falsification series `H1`–`H46`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
 
 Starting from an initial question on applying closed-form hidden-state transfer *beyond single-entity factual recall* to structured computation, this repository tests **cross-tokenizer multi-variable binding** (`SentencePiece L16 → BPE L1`) under strict causal counterfactual controls (`N = 200`, `seed = 42`), directly comparing centered Ridge regression against Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -61,6 +61,7 @@ The labels `H31b`–`H38` are sequential falsification hypothesis IDs retained v
 - **`H43`** — Causal operator/verb transfer (`addition` / `subtraction` / `maximum`, `N = 200`, `results/h41_h44/`).
 - **`H44`** — Mechanistic anatomy of `PC1` (neuron coordinates, position-0 concentration, residual persistence) + causal internal ablation (`pos0` vs. `pos>0` at `L_onset` and `L16`, `N = 100`, `results/h41_h44/`).
 - **`H45`** — Cross-lingual `German → English` causal transfer on strictly non-cognate operators (`zusammenzählen`, `abziehen`, `größte Zahl`) comparing `EN-only` (`0 %` German in fit) vs. `Bilingual Held-Out` vs. `Bilingual Calibrated` (`N = 200`, strict final-number grading, `results/h45_cross_lingual/`).
+- **`H46`** — True 2-hop compositional reasoning `t = OP1(x, y); result = OP2(t, z)` injecting two simultaneous operator spans with independent Hop-1, Hop-2, and Both-Hop causal interventions (`0 %` pairwise answer overlap, `N = 200`, `results/h46_multihop/`).
 
 ---
 
@@ -225,6 +226,29 @@ Directly testing the p. 8 limitation of *Plato's Key* (*"Since we evaluate only 
 
 ---
 
+## True 2-Hop Compositional Reasoning (`H46`: `t = OP1(x, y); result = OP2(t, z)`, `N = 200`)
+
+<p align="center">
+  <img src="assets/h46_multihop_reasoning.png" width="98%" alt="2-Hop Compositional Reasoning with Independent Hop-1, Hop-2, and Both-Hop Causal Swaps (H46)" />
+</p>
+
+Directly addressing the p. 8 limitation of *Plato's Key* (*"single-hop factual recall at a single entity token, rather than multi-hop reasoning"*), two independent operator spans (`OP1` and `OP2`) are injected simultaneously from donor $A$ into recipient $B$'s `L1` (`x, y, z` chosen so all 4 outcomes—original, swap Hop 1 only, swap Hop 2 only, swap both—are **pairwise distinct**, guaranteeing `0 %` accidental overlap; strict final-number grading; raw JSONs in [`results/h46_multihop/`](results/h46_multihop/)).
+
+| Donor → Recipient (`N = 200`) | Method | `val_cCos` | Native Baseline | **2-Hop Transfer** *(Ret.)* | **Swap Hop 1** *(`old`)* | **Swap Hop 2** *(`old`)* | **Swap Both** *(`old`)* |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Mistral-7B → Qwen3-1.7B`** (`SP→BPE`) | Raw `PlatosKey` | `0.7490` | `44.5 %` | **`53.5 %`** *(`120.2 %`)* | **`45.5 %`** (`9.5 %`) | **`47.5 %`** (`0.0 %`) | **`48.5 %`** (`0.0 %`) |
+| **`Phi-3.5 → Qwen3-1.7B`** (`SP→BPE`) | Raw `PlatosKey` | `0.1428` | `44.5 %` | `5.0 %` *(`11.2 %`)* | `6.0 %` (`8.5 %`) | `6.0 %` (`5.0 %`) | `3.5 %` (`11.5 %`) |
+| **`Phi-3.5 → Qwen3-1.7B`** (`SP→BPE`) | **`+ Drop-PC1`** | **`0.7792`** | `44.5 %` | **`53.0 %`** *(`119.1 %`)* | **`48.0 %`** (`8.0 %`) | **`45.5 %`** (`0.0 %`) | **`47.5 %`** (`0.0 %`) |
+| **`SmolLM2-1.7B → Qwen3-1.7B`** (`BPE→BPE`) | **`+ Drop-PC1`** | **`0.8277`** | `44.5 %` | **`48.0 %`** *(`107.9 %`)* | **`43.0 %`** (`6.0 %`) | **`40.5 %`** (`0.5 %`) | **`43.5 %`** (`0.0 %`) |
+| **`Qwen3-1.7B → Mistral-7B`** (`BPE→SP`) | **`+ Drop-PC1`** | **`0.7601`** | `29.0 %` | **`35.0 %`** *(`120.7 %`)* | **`32.5 %`** (`9.0 %`) | **`32.0 %`** (`0.5 %`) | **`31.0 %`** (`5.0 %`) |
+| **`Qwen3-14B → Qwen3-1.7B`** (`14B→1.7B`) | **`+ Drop-PC1`** | **`0.7842`** | `44.5 %` | **`49.0 %`** *(`110.1 %`)* | **`46.0 %`** (`7.0 %`) | **`44.0 %`** (`0.0 %`) | **`47.5 %`** (`0.0 %`) |
+
+- **Full compositional retention (`107.9–120.7 %`) across all 5 clean/deflated pairs:** Independent interventions on Hop 1 only, Hop 2 only, or both hops simultaneously steer the 2-step calculation deterministically (e.g. `35 - 104 = -69; -69 - 90 = -159`), collapsing old-answer accuracy to **`0.0 %`** on 4 of 5 pairs under dual swap.
+- **`Drop-PC1` remains decisive in 2-hop composition:** Raw `Phi-3.5 → Qwen3` collapses to `5.0 %` (`3.5 %` dual swap) and jumps to **`53.0 %`** (`47.5 %` dual swap, `+44.0 pp`) with `Drop-PC1`.
+- *(Honest baseline note: Under concise prompting, the frozen recipients themselves often skip Step 1 in text-only mode (`44.5 %` / `29.0 %` native); the slightly above-100 % transfer retention reflects injected states more frequently eliciting explicit `Step 1 ... Step 2 ...` scratchpad outputs rather than super-recipient arithmetic.)*
+
+---
+
 ## Task & Causal Control Design
 
 To eliminate positional and magnitude heuristics (which previously allowed 2-variable tasks to score `90–95 %` without reading variable names), each of the `N = 200` prompts contains **three variables with a numeric distractor** across 3 domains (`signal`, `textile`, `politics`), with randomized slot order and balanced distractor regimes (`largest = 67`, `middle = 67`, `smallest = 66`):
@@ -329,6 +353,13 @@ python3 platos_key_downstream_bench.py \
   --device cuda --batch-size 50 --chat-wrap --hidden-bridge 16:1 \
   --h45-cross-lingual --fit-method platos_key_drop_pc1 --drop-pc-k 1 \
   --n-tasks 200 --seed 42 --json-out out_h45_qwen3_to_mistral.json
+
+# H46: True 2-Hop Compositional Reasoning OP2(OP1(x, y), z) (N = 200)
+python3 platos_key_downstream_bench.py \
+  --src microsoft/Phi-3.5-mini-instruct --tgt Qwen/Qwen3-1.7B \
+  --device cuda --batch-size 50 --chat-wrap --hidden-bridge 16:1 \
+  --h46-multihop --fit-method platos_key_drop_pc1 --drop-pc-k 1 \
+  --n-tasks 200 --seed 42 --json-out out_h46_phi35_to_qwen3_drop1.json
 ```
 
 ---

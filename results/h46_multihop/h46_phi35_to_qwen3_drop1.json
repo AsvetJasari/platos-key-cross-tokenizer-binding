@@ -1,0 +1,90 @@
+{
+  "src": "microsoft/Phi-3.5-mini-instruct",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key_drop_pc1",
+  "drop_pc_k": 1,
+  "train_cCos": 0.8181,
+  "val_cCos": 0.7792,
+  "n_tasks": 200,
+  "seed": 42,
+  "results": {
+    "native_baseline": {
+      "ok_target": 89,
+      "rate_target": 0.445,
+      "ci95_target": [
+        0.3778,
+        0.5143
+      ],
+      "ok_orig": 89,
+      "rate_orig": 0.445,
+      "samples": [
+        "104 + 90 = 194",
+        "75 - 64 = 11; 11 + 113 = 124. The result is 124.",
+        "73"
+      ]
+    },
+    "two_hop_transfer": {
+      "ok_target": 106,
+      "rate_target": 0.53,
+      "ci95_target": [
+        0.4609,
+        0.598
+      ],
+      "ok_orig": 106,
+      "rate_orig": 0.53,
+      "samples": [
+        "104 + 90 = 194",
+        "113",
+        "Step 1: t = maximum(34, 95) = 95  \nStep 2: result = 95 + 38 = 133  \n\nFinal answer: 133"
+      ]
+    },
+    "swap_hop1_only": {
+      "ok_target": 96,
+      "rate_target": 0.48,
+      "ci95_target": [
+        0.4118,
+        0.549
+      ],
+      "ok_orig": 16,
+      "rate_orig": 0.08,
+      "samples": [
+        "65",
+        "113",
+        "137"
+      ]
+    },
+    "swap_hop2_only": {
+      "ok_target": 91,
+      "rate_target": 0.455,
+      "ci95_target": [
+        0.3875,
+        0.5242
+      ],
+      "ok_orig": 0,
+      "rate_orig": 0.0,
+      "samples": [
+        "35 + 104 = 139; 139 - 90 = 49.  \nResult: 49",
+        "55",
+        "34"
+      ]
+    },
+    "swap_both_hops": {
+      "ok_target": 95,
+      "rate_target": 0.475,
+      "ci95_target": [
+        0.4069,
+        0.544
+      ],
+      "ok_orig": 0,
+      "rate_orig": 0.0,
+      "samples": [
+        "35 - 104 = -69; -69 - 90 = -159. The result is -159.",
+        "64",
+        "34 + 95 = 129; 129 - 38 = 91.  \nResult: 91"
+      ]
+    }
+  },
+  "elapsed_s": 156.0
+}

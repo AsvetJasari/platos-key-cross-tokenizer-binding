@@ -1123,6 +1123,7 @@ def main() -> None:
     parser.add_argument("--h43-op-transfer", action="store_true", help="H43: Causal operator/verb transfer (addition/subtraction/maximum) with native baseline & counterfactual swap")
     parser.add_argument("--h44-pc1-anatomy", action="store_true", help="H44: Token/position/coordinate anatomy of PC1 + causal internal ablation at L_onset and L16")
     parser.add_argument("--h45-cross-lingual", action="store_true", help="H45: Cross-lingual DE->EN causal operator transfer (EN-only zero-cross vs bilingual heldout vs bilingual calibrated)")
+    parser.add_argument("--h46-multihop", action="store_true", help="H46: Causal 2-hop compositional reasoning OP2(OP1(x, y), z) with independent Hop-1, Hop-2, and Both-Hop swaps")
     parser.add_argument("--onset-layer", type=int, default=3, help="H44: Onset layer of PC1 singularity (e.g. 2 Mistral, 3 Qwen3/Phi-3.5, 8 SmolLM2)")
     parser.add_argument("--probe-layer", type=int, default=16, help="H44: Mid-network probe layer (default: 16)")
     parser.add_argument("--plot-out", type=str, default="", help="Optional PNG path for layer-sweep plot")
@@ -1827,6 +1828,265 @@ def main() -> None:
             },
             "results": res_all,
             "elapsed_s": round(time.perf_counter() - t0, 1),
+        }
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h46_multihop and args.hidden_bridge:
+        # H46: True 2-Hop Compositional Reasoning: Step 1 t = OP1(x, y); Step 2 result = OP2(t, z).
+        # Both OP1 and OP2 are injected simultaneously from donor L_src into recipient L_tgt.
+        # Strict invariant: all 4 outcomes (orig, swap1, swap2, swap_both) are pairwise distinct!
+        ls_str, lt_str = args.hidden_bridge.split(":")
+        L_src, L_tgt = int(ls_str), int(lt_str)
+
+        def _match_final_num(ans: str, target_str: str) -> bool:
+            try:
+                tgt_val = float(target_str)
+            except Exception:
+                return False
+            m_box = re.findall(r"\\boxed\{(-?\d+(?:\.\d+)?)\}", ans)
+            if m_box:
+                return abs(float(m_box[-1]) - tgt_val) < 1e-3
+            if "=" in ans:
+                tail = ans.rsplit("=", 1)[-1]
+                nums_tail = re.findall(r"-?\d+(?:\.\d+)?", tail)
+                if nums_tail:
+                    return abs(float(nums_tail[0]) - tgt_val) < 1e-3
+            nums = re.findall(r"-?\d+(?:\.\d+)?", ans)
+            if not nums:
+                return False
+            return abs(float(nums[-1]) - tgt_val) < 1e-3
+
+        ops = ["addition", "subtraction", "maximum"]
+        def _apply_op(o: str, a: int, b: int) -> int:
+            return a + b if o == "addition" else (a - b if o == "subtraction" else max(a, b))
+
+        rng_t = np.random.default_rng(args.seed)
+        tasks = []
+        k_idx = 0
+        while len(tasks) < args.n_tasks:
+            op1 = ops[k_idx % 3]
+            op2 = ops[(k_idx // 3) % 3]
+            sw1 = ops[(k_idx + 1) % 3]
+            sw2 = ops[((k_idx // 3) + 1) % 3]
+            x_v = int(rng_t.integers(25, 140))
+            y_v = int(rng_t.integers(15, 130))
+            z_v = int(rng_t.integers(15, 130))
+            a0 = _apply_op(op2, _apply_op(op1, x_v, y_v), z_v)
+            a1 = _apply_op(op2, _apply_op(sw1, x_v, y_v), z_v)
+            a2 = _apply_op(sw2, _apply_op(op1, x_v, y_v), z_v)
+            a12 = _apply_op(sw2, _apply_op(sw1, x_v, y_v), z_v)
+            # Enforce strict pairwise distinctness of all 4 answers + non-trivial intermediate t
+            if len({a0, a1, a2, a12}) < 4 or abs(x_v - y_v) < 10:
+                continue
+            p0 = f"x={x_v}; y={y_v}; z={z_v}. Step 1: t = "
+            p1 = "(x, y). Step 2: result = "
+            p2 = "(t, z). Compute result. Reply concisely with only the final number."
+            tasks.append({
+                "op1": op1, "op2": op2, "sw1": sw1, "sw2": sw2,
+                "p0": p0, "p1": p1, "p2": p2,
+                "ans_orig": str(a0), "ans_sw1": str(a1), "ans_sw2": str(a2), "ans_both": str(a12),
+            })
+            k_idx += 1
+
+        # Fit anchors (same English operator + taxonomy space as H43)
+        rng = np.random.default_rng(123)
+        op_words = [
+            "addition", "subtraction", "maximum", "minimum", "sum", "difference",
+            "product", "ratio", "average", "plus", "minus", "times", "divide",
+            "add", "subtract", "multiply", "larger", "smaller", "total", "delta",
+            "mean", "median", "modulo", "power", "remainder", "quotient",
+            "increase", "decrease", "combine", "compare", "highest", "lowest",
+            "greater", "lesser", "compute", "evaluate", "count", "scale",
+        ]
+        prefixes = ["", "Step 1: t = ", "Step 2: result = ", "Operation: ", "a=10; b=5. Step 1: t = ", "x=42; y=17. Step 2: result = ", "; ", "apply "]
+        anchor_prompts: List[str] = []
+        for _ in range(1800):
+            anchor_prompts.append(f"{prefixes[int(rng.integers(0, len(prefixes)))]}{op_words[int(rng.integers(0, len(op_words)))]}")
+        for w in list(export_taxonomy_anchors())[:400]:
+            anchor_prompts.extend([f"{w}", f"Step 1: t = {w}", f"Step 2: result = {w}"])
+
+        print(f"[H46] 2-Hop Compositional Reasoning {args.src} (L{L_src}) -> {args.tgt} (L{L_tgt}) | method={args.fit_method} k={args.drop_pc_k} | N={len(tasks)}", flush=True)
+
+        # Phase 1: Donor
+        tok_src = AutoTokenizer.from_pretrained(args.src)
+        if tok_src.pad_token_id is None:
+            tok_src.pad_token_id = tok_src.eos_token_id
+        tok_src.padding_side = "right"
+        m_src = AutoModelForCausalLM.from_pretrained(args.src, dtype=torch.bfloat16).to(dev)
+        m_src.eval()
+
+        def _extract_last_h46(mdl, tok, prompts: List[str], layer_idx: int) -> np.ndarray:
+            old_ps = tok.padding_side
+            tok.padding_side = "right"
+            chunks = []
+            with torch.no_grad():
+                for st in range(0, len(prompts), 64):
+                    enc = tok(prompts[st : st + 64], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(dev), enc["attention_mask"].to(dev)
+                    out = mdl(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    ar = torch.arange(inp.shape[0], device=dev)
+                    chunks.append(out.hidden_states[layer_idx][ar, lidx, :].detach().cpu().float().numpy())
+            tok.padding_side = old_ps
+            return np.concatenate(chunks, axis=0)
+
+        X_src = _extract_last_h46(m_src, tok_src, anchor_prompts, L_src)
+
+        def _extract_pair_spans(o1_key: str, o2_key: str) -> List[Tuple[np.ndarray, np.ndarray]]:
+            res_spans = []
+            with torch.no_grad():
+                for t in tasks:
+                    w1, w2 = t[o1_key], t[o2_key]
+                    full_s = f"{t['p0']}{w1}{t['p1']}{w2}{t['p2']}"
+                    enc_f = tok_src(full_s, return_tensors="pt", return_offsets_mapping=True, add_special_tokens=False)
+                    offs = enc_f["offset_mapping"][0].tolist()
+                    s1_0 = len(t["p0"])
+                    s1_1 = s1_0 + len(w1)
+                    s2_0 = s1_1 + len(t["p1"])
+                    s2_1 = s2_0 + len(w2)
+                    idx1 = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s1_0) < min(a1, s1_1)]
+                    idx2 = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s2_0) < min(a1, s2_1)]
+                    out = m_src(input_ids=enc_f["input_ids"].to(dev), output_hidden_states=True, use_cache=False)
+                    hs = out.hidden_states[L_src][0].detach().cpu().float().numpy()
+                    res_spans.append((hs[idx1], hs[idx2]))
+            return res_spans
+
+        spans_orig = _extract_pair_spans("op1", "op2")
+        spans_sw1 = _extract_pair_spans("sw1", "op2")
+        spans_sw2 = _extract_pair_spans("op1", "sw2")
+        spans_both = _extract_pair_spans("sw1", "sw2")
+
+        del m_src
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        # Phase 2: Recipient
+        tok_tgt = AutoTokenizer.from_pretrained(args.tgt)
+        if tok_tgt.pad_token_id is None:
+            tok_tgt.pad_token_id = tok_tgt.eos_token_id
+        tok_tgt.padding_side = "right"
+        m_tgt = AutoModelForCausalLM.from_pretrained(args.tgt, dtype=torch.bfloat16).to(dev)
+        m_tgt.eval()
+
+        Y_tgt = _extract_last_h46(m_tgt, tok_tgt, anchor_prompts, L_tgt)
+        Y0_tgt = _extract_last_h46(m_tgt, tok_tgt, anchor_prompts, 0)
+
+        mu_x = X_src.mean(axis=0, keepdims=True)
+        mu_y = Y_tgt.mean(axis=0, keepdims=True)
+        mu_y0 = Y0_tgt.mean(axis=0, keepdims=True)
+        Xc, Yc, Y0c = X_src - mu_x, Y_tgt - mu_y, Y0_tgt - mu_y0
+        p_rng = np.random.default_rng(123)
+        perm = p_rng.permutation(len(X_src))
+        n_tr = int(0.9 * len(perm))
+        tr_i, va_i = perm[:n_tr].tolist(), perm[n_tr:].tolist()
+        h46_method = "platos_key" if args.fit_method == "auto" else args.fit_method
+        W_v, _ = fit_bridge(Xc[tr_i], Yc[tr_i], list(range(len(tr_i))), list(range(len(tr_i))), h46_method, drop_pc_k=args.drop_pc_k)
+        pred_v = Xc[va_i] @ W_v
+        val_ccos = float(np.mean(np.sum(pred_v * Yc[va_i], axis=1) / ((np.linalg.norm(pred_v, axis=1) * np.linalg.norm(Yc[va_i], axis=1)) + 1e-8)))
+        ids_a = list(range(len(X_src)))
+        W_h, tr_ccos = fit_bridge(Xc, Yc, ids_a, ids_a, h46_method, drop_pc_k=args.drop_pc_k)
+        W_0, _ = fit_bridge(Xc, Y0c, ids_a, ids_a, h46_method, drop_pc_k=args.drop_pc_k)
+        print(f"  [H46-FIT] method={h46_method} k={args.drop_pc_k} train_cCos={tr_ccos:.4f} val_cCos={val_ccos:.4f}", flush=True)
+
+        pre_chat, suf_chat = _chat_wrap_affixes(tok_tgt) if args.chat_wrap else ("", "")
+        E_tgt = m_tgt.get_input_embeddings()
+        pre_chat_e = E_tgt(tok_tgt(pre_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if pre_chat else torch.empty((1, 0, m_tgt.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        suf_chat_e = E_tgt(tok_tgt(suf_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if suf_chat else torch.empty((1, 0, m_tgt.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        pad_id = tok_tgt.pad_token_id if tok_tgt.pad_token_id is not None else tok_tgt.eos_token_id
+        pad_tok_emb = E_tgt(torch.tensor([[pad_id]], device=dev))[0]
+
+        def _run_h46_pass(tag: str, spans_list, target_key: str) -> Dict[str, object]:
+            items = []
+            for ti, t in enumerate(tasks):
+                if spans_list is None:
+                    full_s = f"{t['p0']}{t['op1']}{t['p1']}{t['op2']}{t['p2']}"
+                    ids = tok_tgt(full_s, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+                    emb = torch.cat([pre_chat_e, E_tgt(ids), suf_chat_e], dim=1)
+                    items.append((t, emb, []))
+                else:
+                    e0 = E_tgt(tok_tgt(t["p0"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                    e1 = E_tgt(tok_tgt(t["p1"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                    e2 = E_tgt(tok_tgt(t["p2"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                    sp1_raw, sp2_raw = spans_list[ti]
+                    h1_hid = torch.from_numpy((sp1_raw - mu_x) @ W_h + mu_y).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    h1_l0 = torch.from_numpy((sp1_raw - mu_x) @ W_0 + mu_y0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    h2_hid = torch.from_numpy((sp2_raw - mu_x) @ W_h + mu_y).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    h2_l0 = torch.from_numpy((sp2_raw - mu_x) @ W_0 + mu_y0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    pos1 = pre_chat_e.shape[1] + e0.shape[1]
+                    pos2 = pos1 + h1_l0.shape[1] + e1.shape[1]
+                    emb = torch.cat([pre_chat_e, e0, h1_l0, e1, h2_l0, e2, suf_chat_e], dim=1)
+                    items.append((t, emb, [(pos1, h1_hid), (pos2, h2_hid)]))
+
+            gen_bs = max(1, args.batch_size)
+            ok_tgt = 0
+            ok_orig = 0
+            samples = []
+            for bs in range(0, len(items), gen_bs):
+                chunk = items[bs : bs + gen_bs]
+                ml = max(it[1].shape[1] for it in chunk)
+                bsz = len(chunk)
+                d_t = chunk[0][1].shape[2]
+                padded = pad_tok_emb.view(1, 1, d_t).expand(bsz, ml, d_t).clone()
+                amask = torch.zeros((bsz, ml), dtype=torch.long, device=dev)
+                bspans = []
+                for bi, (_t, em, sps) in enumerate(chunk):
+                    off = ml - em.shape[1]
+                    padded[bi, off:, :] = em[0]
+                    amask[bi, off:] = 1
+                    bspans.append([(off + sp_i, sp_t) for sp_i, sp_t in sps])
+
+                def _hk(_m, _in, out):
+                    hs = out[0] if isinstance(out, tuple) else out
+                    if hs.shape[1] > 1:
+                        hs = hs.clone()
+                        for bi, sps in enumerate(bspans):
+                            for sp_i, sp_t in sps:
+                                hs[bi, sp_i : sp_i + sp_t.shape[1], :] = sp_t[0]
+                        return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                    return out
+
+                hdl = m_tgt.model.layers[L_tgt - 1].register_forward_hook(_hk) if (spans_list is not None and L_tgt > 0) else None
+                try:
+                    with torch.no_grad():
+                        gen = m_tgt.generate(inputs_embeds=padded, attention_mask=amask, max_new_tokens=160, do_sample=False, pad_token_id=pad_id)
+                finally:
+                    if hdl is not None:
+                        hdl.remove()
+                for bi, (t, _em, _sps) in enumerate(chunk):
+                    ans = tok_tgt.decode(gen[bi], skip_special_tokens=True)
+                    if len(samples) < 3:
+                        samples.append(ans)
+                    if _match_final_num(ans, t[target_key]):
+                        ok_tgt += 1
+                    if _match_final_num(ans, t["ans_orig"]):
+                        ok_orig += 1
+
+            ci_t = _wilson_ci95(ok_tgt, len(tasks))
+            r = {
+                "ok_target": ok_tgt, "rate_target": round(ok_tgt / len(tasks), 4), "ci95_target": list(ci_t),
+                "ok_orig": ok_orig, "rate_orig": round(ok_orig / len(tasks), 4),
+                "samples": samples,
+            }
+            print(f"  [H46] {tag:18s}: target={ok_tgt:3d}/{len(tasks)} ({r['rate_target']*100:5.1f}%, CI95=[{ci_t[0]*100:4.1f}%, {ci_t[1]*100:4.1f}%]) | old_orig={ok_orig:3d}/{len(tasks)} ({r['rate_orig']*100:4.1f}%) | sample={samples[0][:100]!r}", flush=True)
+            return r
+
+        res_h46 = {
+            "native_baseline": _run_h46_pass("native_baseline", None, "ans_orig"),
+            "two_hop_transfer": _run_h46_pass("two_hop_transfer", spans_orig, "ans_orig"),
+            "swap_hop1_only": _run_h46_pass("swap_hop1_only", spans_sw1, "ans_sw1"),
+            "swap_hop2_only": _run_h46_pass("swap_hop2_only", spans_sw2, "ans_sw2"),
+            "swap_both_hops": _run_h46_pass("swap_both_hops", spans_both, "ans_both"),
+        }
+        summary = {
+            "src": args.src, "tgt": args.tgt, "L_src": L_src, "L_tgt": L_tgt,
+            "fit_method": h46_method, "drop_pc_k": args.drop_pc_k,
+            "train_cCos": round(tr_ccos, 4), "val_cCos": round(val_ccos, 4),
+            "n_tasks": len(tasks), "seed": args.seed,
+            "results": res_h46, "elapsed_s": round(time.perf_counter() - t0, 1),
         }
         if args.json_out:
             Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
