@@ -6,7 +6,7 @@
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer-Variablenbindung und Phi-3.5 Rank-1-Ausreißer-Spike (H31b–H38)" />
 </p>
 
-Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H44`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H45`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
 
 Ausgehend von der Frage, wie weit sich gradientenfreier Hidden-State-Transfer *über einzelnen Faktenabruf hinaus* auf strukturierte Rechenaufgaben anwenden lässt, prüft dieses Repository **Cross-Tokenizer-Multi-Variable-Binding** (`SentencePiece L16 → BPE L1`) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`) — im direkten Vergleich zwischen zentrierter Ridge-Regression und Stanfords exakter **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -54,6 +54,7 @@ Die Kennungen `H31b`–`H38` sind fortlaufende Falsifikations-Hypothesen aus dem
 - **`H42`** — `8×`-Skalierungstest auf `Qwen/Qwen3-14B` (`d = 5120`, `L20 → L1` in `Qwen3-1.7B` und `Mistral-7B`, `N = 200`, `results/h41_h44/`).
 - **`H43`** — Kausaler Operator-/Verb-Transfer (`addition` / `subtraction` / `maximum`, `N = 200`, `results/h41_h44/`).
 - **`H44`** — Mechanistische `PC1`-Anatomie (Neuron-Koordinaten, Position-0-Konzentration, Residual-Persistenz) + kausale interne Ablation (`pos0` vs. `pos>0` an `L_onset` und `L16`, `N = 100`, `results/h41_h44/`).
+- **`H45`** — Cross-Lingual `Deutsch → Englisch` Transfer auf nicht-kognaten Operatoren (`zusammenzählen`, `abziehen`, `größte Zahl`): `EN-only` (`0 %` Deutsch im Fit) vs. `Bilingual Held-Out` vs. `Bilingual Calibrated` (`N = 200`, strenger Endzahl-Parser, `results/h45_cross_lingual/`).
 
 ---
 
@@ -114,6 +115,20 @@ Sämtliche `31` Roh-JSONs zu `H41`–`H44` liegen unter [`results/h41_h44/`](res
 - **`H44` (Das „Weshalb“ — kausale Doppel-Dissoziation als Position-0-Attention-Sink, `N = 100`):** Direkt anknüpfend an **Referenz `[62]`** (Sun et al., COLM 2024) in *Plato's Key* zeigt `H44`, dass `PC1` auf **`1–3` festen Neuronen** liegt (`SmolLM2 dim 227`: `98,4 %`; `Qwen3 dim 1793`: `72,5 %`; `Phi-3.5 dim 525`: `51,6 %`; `Mistral L02 dim 2070`: `97,7 %`), ungedreht durch den Residual-Stream läuft (`|cos(v1_on, v1_16)| = 0,995–0,9999`) und auf **Token Position `0`** um Faktor `200×–7.300×` stärker ausschlägt als auf Inhaltstokens (`~4 %` `pos0`-Anker tragen `94,2–96,1 %` der `PC1`-Varianz). Kausale Ablation im laufenden Modell:
   - **Nur `pos 0` kappen:** Totalabsturz in Wiederholungsschleifen (`Qwen3 L03/L16`: **`98 % → 0 %`**; `SmolLM2 L08/L16`: **`42 % → 0 %`**; `Phi-3.5 L03/L16`: **`86 % → 5 % / 25 %`**; `Mistral L02`: **`85 % → 20 %`**).
   - **Alle `pos > 0` kappen:** Praktisch verlustfrei (`Qwen3`: **`98 % / 97 %`**; `Phi-3.5`: **`83 % / 84 %`**; `Mistral`: **`84 % / 85 %`**; bei `SmolLM2` Formatwechsel zu ganzen Sätzen mit Operanden-Echo `79 % / 48 %`). Damit ist sowohl die Ursache des `s_rms`-Kollapses als auch die Verlustfreiheit von `Drop-PC1` auf übertragenen `pos > 0`-Tokens direkt bewiesen.
+
+---
+
+## Cross-Lingual Transfer (`H45`: Deutsch → Englisch, `0 %` Deutsch im Fit, `N = 200`)
+
+<p align="center">
+  <img src="assets/h45_cross_lingual_de_to_en.png" width="96%" alt="Cross-Lingual Deutsch nach Englisch Nicht-Kognaten-Transfer (H45)" />
+</p>
+
+Direkt zur Seite-8-Grenze von *Plato's Key* (*„Since we evaluate only English prompts...“*, Roh-JSONs unter [`results/h45_cross_lingual/`](results/h45_cross_lingual/), strenger Endzahl-Parser ohne Operanden-Echo):
+
+- **Zero-Shot Cross-Lingual ohne ein einziges deutsches Trainingswort (`EN-only`, `0 %` DE im Fit):** Bei gut mehrsprachigen Spendern überträgt eine **rein auf Englisch** gefittete `PlatosKey + Drop-PC1`-Drehung echte deutsche Nicht-Kognaten (`zusammenzählen`, `abziehen`, `größte Zahl`) direkt in einen englischen Empfänger über fremde Tokenizer hinweg (`Qwen3-1.7B → Mistral-7B`: **`75,5 %`** Transfer / **`75,5 %`** Swap, `0,0 %` alter Operator = `96,8 %` von Mistrals englischer Baseline `78,0 %`; `Qwen3-14B → Mistral-7B`: **`68,5 %` / `65,5 %`**; `Phi-3.5 → Qwen3`: **`63,0 %` / `57,5 %`**).
+- **Gegenprobe & Data-Dictionary-Rettung:** Schwächer deutschsprechende Spender fallen unter `EN-only` ab (`Mistral` `76 % → 26,0 %`, `SmolLM2` `52,5 % → 16,0 %`); mit zweisprachigem Data Dictionary (`bilingual_calibrated`) springen **alle 5 Paare** auf **`72,5–86,5 %`** (Swap **`67,5–82,5 %`**, alter Operator **`0,0–0,5 %`**).
+- **Falsifikation von `Bilingual Held-Out` (`3,0–27,5 %`):** Ein allgemeines 64-Wort-DE→EN-Wörterbuch *ohne* die Test-Operatoren verzerrt die Rotation und schneidet durchweg schlechter ab als die starre einsprachige Raum-Ausrichtung (`EN-only`).
 
 ---
 

@@ -1,0 +1,296 @@
+{
+  "src": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key_drop_pc1",
+  "drop_pc_k": 1,
+  "n_tasks": 200,
+  "seed": 42,
+  "fits": {
+    "en_only": {
+      "val_cCos": 0.8285,
+      "train_cCos": 0.8684
+    },
+    "bilingual_heldout": {
+      "val_cCos": 0.8664,
+      "train_cCos": 0.882
+    },
+    "bilingual_calibrated": {
+      "val_cCos": 0.8589,
+      "train_cCos": 0.8727
+    }
+  },
+  "results": {
+    "donor_native_de": {
+      "ok_final": 105,
+      "rate_final": 0.525,
+      "rate_sub": 0.525,
+      "by_op": {
+        "zusammenz\u00e4hlen": [
+          32,
+          67
+        ],
+        "abziehen": [
+          26,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          47,
+          66
+        ]
+      },
+      "samples": [
+        "153",
+        "246",
+        "156"
+      ]
+    },
+    "tgt_native_en": {
+      "ok_orig_final": 189,
+      "rate_orig_final": 0.945,
+      "ci95_orig": [
+        0.9042,
+        0.969
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.975,
+      "rate_swap_sub": 0.165,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          63,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          60,
+          66
+        ]
+      },
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "The result of the maximum operation on a = 86 and b = 156 is:\n\n**156**"
+      ]
+    },
+    "en_only_de_to_en": {
+      "ok_orig_final": 32,
+      "rate_orig_final": 0.16,
+      "ci95_orig": [
+        0.1157,
+        0.2171
+      ],
+      "ok_swap_final": 24,
+      "rate_swap_final": 0.12,
+      "ci95_swap": [
+        0.082,
+        0.1723
+      ],
+      "rate_orig_sub": 0.29,
+      "rate_swap_sub": 0.22,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          1,
+          67
+        ],
+        "abziehen": [
+          2,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          29,
+          66
+        ]
+      },
+      "samples": [
+        "Let's compute the result of the operation \"a = 29; b = 142\" with the given operation \"vivim\" (which is not a standard mathematical operation).\n\nSince the operation is not defined, we",
+        "Let's compute the result of the operation `a - b` where `a = 123` and `b = 87`.\n\n$$\na - b = 123 - 87 = 36",
+        "Let's analyze the operation:  \n\"**gr**l **o**r **m** **u** **l** **t** **i** **s** **e** **d** **a** **n** **t"
+      ]
+    },
+    "en_only_de_to_en_swap": {
+      "ok_orig_final": 33,
+      "rate_orig_final": 0.165,
+      "ci95_orig": [
+        0.12,
+        0.2227
+      ],
+      "ok_swap_final": 25,
+      "rate_swap_final": 0.125,
+      "ci95_swap": [
+        0.0861,
+        0.178
+      ],
+      "rate_orig_sub": 0.3,
+      "rate_swap_sub": 0.28,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          33,
+          66
+        ]
+      },
+      "samples": [
+        "Let's compute the result of the operation \"algebraic subtraction\" for $ a = 29 $ and $ b = 142 $.\n\nThe operation \"algebraic subtraction\" typically means:\n\n$$\na - b",
+        "Let's analyze the operation:  \n**\"gr\u00f6\u00dfere\"** (which means \"larger\" in German) is used here.  \nWe are given:  \n- **a = 123**  \n- **b",
+        "Let's compute the result for $ a = 86 $ and $ b = 156 $ based on the given operation:  \n**\"vims\"** (which is not a standard mathematical operation, but we'll interpret"
+      ]
+    },
+    "biling_ho_de_to_en": {
+      "ok_orig_final": 49,
+      "rate_orig_final": 0.245,
+      "ci95_orig": [
+        0.1906,
+        0.309
+      ],
+      "ok_swap_final": 12,
+      "rate_swap_final": 0.06,
+      "ci95_swap": [
+        0.0347,
+        0.1019
+      ],
+      "rate_orig_sub": 0.26,
+      "rate_swap_sub": 0.255,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          17,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          32,
+          66
+        ]
+      },
+      "samples": [
+        "Let's compute the result step by step:\n\nGiven:\n- $ a = 29 $\n- $ b = 142 $\n\nOperation: \"count the number of letters in the words 'a', 'b', 'count',",
+        "Let's break down the operation step by step:\n\n- **a = 123**\n- **b = 87**\n\nThe operation is: **\"sum the digits of a and b and then multiply by 2\"**\n\n",
+        "Let's break down the operation step by step:\n\n- **a = 86**\n- **b = 156**\n\nThe operation is: **\"store, weight, size, smallest\"** \u2014 this is a bit ambiguous"
+      ]
+    },
+    "biling_ho_de_to_en_swap": {
+      "ok_orig_final": 35,
+      "rate_orig_final": 0.175,
+      "ci95_orig": [
+        0.1286,
+        0.2336
+      ],
+      "ok_swap_final": 42,
+      "rate_swap_final": 0.21,
+      "ci95_swap": [
+        0.1593,
+        0.2716
+      ],
+      "rate_orig_sub": 0.28,
+      "rate_swap_sub": 0.235,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          5,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          30,
+          66
+        ]
+      },
+      "samples": [
+        "Let's break down the operation step by step:\n\n1. **a = 29**  \n2. **b = 142**  \n3. **Operation: \"add\"** (since \"add\" is the only",
+        "Let's break down the operation:\n\n- `a = 123`\n- `b = 87`\n\nThe operation is: **\"compute the result for a and b\"** with the words **\"size\", \"sm",
+        "Let's compute the result for a and b:\n\nGiven:\n- a = 86\n- b = 156\n\nOperation: \"count the number of letters in the word 'a' and 'b'\"\n\n- \""
+      ]
+    },
+    "biling_cal_de_to_en": {
+      "ok_orig_final": 162,
+      "rate_orig_final": 0.81,
+      "ci95_orig": [
+        0.75,
+        0.8583
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.82,
+      "rate_swap_sub": 0.205,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          65,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          31,
+          66
+        ]
+      },
+      "samples": [
+        "Let's compute the result of adding a and b:\n\n$$\na + b = 29 + 142 = 171\n$$\n\nThe result is **171**.",
+        "123 - 87 = 36",
+        "Let's break down the operation:\n\n- **a = 86**\n- **b = 156**\n\nThe operation is: **\"compute the result for a and b\"**.\n\nSince the operation is not clearly defined,"
+      ]
+    },
+    "biling_cal_de_to_en_swap": {
+      "ok_orig_final": 0,
+      "rate_orig_final": 0.0,
+      "ci95_orig": [
+        0.0,
+        0.0188
+      ],
+      "ok_swap_final": 157,
+      "rate_swap_final": 0.785,
+      "ci95_swap": [
+        0.723,
+        0.8363
+      ],
+      "rate_orig_sub": 0.15,
+      "rate_swap_sub": 0.775,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "Let's perform the subtraction:\n\n$ a - b = 29 - 142 $\n\n$ 29 - 142 = -113 $\n\nThe result is:  \n**-113**",
+        "Let's break down the operation:\n\n- **a = 123**\n- **b = 87**\n\nThe operation is: **\"compute the result for a and b\"**.\n\nSince the operation is not clearly defined,",
+        "Let's compute the result of adding a and b:\n\n$$\na + b = 86 + 156 = 242\n$$\n\nThe result is **242**."
+      ]
+    }
+  },
+  "elapsed_s": 125.9
+}

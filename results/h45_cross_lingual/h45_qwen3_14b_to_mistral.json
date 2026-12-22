@@ -1,0 +1,296 @@
+{
+  "src": "Qwen/Qwen3-14B",
+  "tgt": "mistralai/Mistral-7B-Instruct-v0.3",
+  "L_src": 20,
+  "L_tgt": 1,
+  "fit_method": "platos_key_drop_pc1",
+  "drop_pc_k": 1,
+  "n_tasks": 200,
+  "seed": 42,
+  "fits": {
+    "en_only": {
+      "val_cCos": 0.7704,
+      "train_cCos": 0.8054
+    },
+    "bilingual_heldout": {
+      "val_cCos": 0.803,
+      "train_cCos": 0.8217
+    },
+    "bilingual_calibrated": {
+      "val_cCos": 0.7954,
+      "train_cCos": 0.8142
+    }
+  },
+  "results": {
+    "donor_native_de": {
+      "ok_final": 185,
+      "rate_final": 0.925,
+      "rate_sub": 0.925,
+      "by_op": {
+        "zusammenz\u00e4hlen": [
+          67,
+          67
+        ],
+        "abziehen": [
+          52,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          66,
+          66
+        ]
+      },
+      "samples": [
+        "171",
+        "36",
+        "156"
+      ]
+    },
+    "tgt_native_en": {
+      "ok_orig_final": 156,
+      "rate_orig_final": 0.78,
+      "ci95_orig": [
+        0.7176,
+        0.8318
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.845,
+      "rate_swap_sub": 0.005,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          37,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          53,
+          66
+        ]
+      },
+      "samples": [
+        "171",
+        "34.6\n\nHere's the explanation:\n\n1. Convert both a and b to floating point numbers since one of them is an integer and the other is a float.\n2. Perform the subtr",
+        "156"
+      ]
+    },
+    "en_only_de_to_en": {
+      "ok_orig_final": 137,
+      "rate_orig_final": 0.685,
+      "ci95_orig": [
+        0.6177,
+        0.7454
+      ],
+      "ok_swap_final": 4,
+      "rate_swap_final": 0.02,
+      "ci95_swap": [
+        0.0078,
+        0.0503
+      ],
+      "rate_orig_sub": 0.73,
+      "rate_swap_sub": 0.14,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          63,
+          67
+        ],
+        "abziehen": [
+          8,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          66,
+          66
+        ]
+      },
+      "samples": [
+        "The sum of 29 and 142 is 171.",
+        "The result of the bitwise XOR operation (also known as the \"invert and sum\" operation) on the binary representations of a (1111011 in base 2) and b (1010",
+        "The larger of the two numbers, 86 and 156, is 156."
+      ]
+    },
+    "en_only_de_to_en_swap": {
+      "ok_orig_final": 2,
+      "rate_orig_final": 0.01,
+      "ci95_orig": [
+        0.0027,
+        0.0357
+      ],
+      "ok_swap_final": 131,
+      "rate_swap_final": 0.655,
+      "ci95_swap": [
+        0.5868,
+        0.7174
+      ],
+      "rate_orig_sub": 0.175,
+      "rate_swap_sub": 0.69,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          2,
+          66
+        ]
+      },
+      "samples": [
+        "The result of bitwise XOR (^) operation on a and b is 131. However, you asked for bitwise subtraction (which is not a standard operation in bitwise arithmetic), so I'",
+        "The larger of the two numbers, 123 and 87, is 123. So, the result is 123.",
+        "The sum of 86 and 156 is 242."
+      ]
+    },
+    "biling_ho_de_to_en": {
+      "ok_orig_final": 55,
+      "rate_orig_final": 0.275,
+      "ci95_orig": [
+        0.2178,
+        0.3407
+      ],
+      "ok_swap_final": 13,
+      "rate_swap_final": 0.065,
+      "ci95_swap": [
+        0.0384,
+        0.108
+      ],
+      "rate_orig_sub": 0.385,
+      "rate_swap_sub": 0.155,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          55,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "The sum of 29 and 142 is 171.",
+        "The operation you've asked for is not defined in standard mathematics. However, if you meant addition, the result would be 210. If you meant multiplication, the result would be 10911.",
+        "The smallest number between 86 and 156 is 86. So, the result of the operation \"size of the smallest\" for numbers 86 and 156 is 1 (since there is only"
+      ]
+    },
+    "biling_ho_de_to_en_swap": {
+      "ok_orig_final": 36,
+      "rate_orig_final": 0.18,
+      "ci95_orig": [
+        0.1329,
+        0.2391
+      ],
+      "ok_swap_final": 63,
+      "rate_swap_final": 0.315,
+      "ci95_swap": [
+        0.2546,
+        0.3823
+      ],
+      "rate_orig_sub": 0.455,
+      "rate_swap_sub": 0.44,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          35,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          1,
+          66
+        ]
+      },
+      "samples": [
+        "The result of the operation \"add\" for a=29 and b=142 is 171.",
+        "The smallest of the two numbers, a and b, is 123. Since I'm a text-based AI, I can't perform arithmetic operations or compute sizes, but I can tell you that the smallest",
+        "The sum of a and b is 242."
+      ]
+    },
+    "biling_cal_de_to_en": {
+      "ok_orig_final": 145,
+      "rate_orig_final": 0.725,
+      "ci95_orig": [
+        0.6593,
+        0.7822
+      ],
+      "ok_swap_final": 20,
+      "rate_swap_final": 0.1,
+      "ci95_swap": [
+        0.0657,
+        0.1494
+      ],
+      "rate_orig_sub": 0.825,
+      "rate_swap_sub": 0.155,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          62,
+          67
+        ],
+        "abziehen": [
+          20,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          63,
+          66
+        ]
+      },
+      "samples": [
+        "The result of adding 29 (a) and 142 (b) is 171.",
+        "The result of subtraction of 'a' from 'b' is 34.6. However, since you asked for only the number, the answer is 34.",
+        "The maximum of 86 and 156 is 156."
+      ]
+    },
+    "biling_cal_de_to_en_swap": {
+      "ok_orig_final": 1,
+      "rate_orig_final": 0.005,
+      "ci95_orig": [
+        0.0009,
+        0.0278
+      ],
+      "ok_swap_final": 135,
+      "rate_swap_final": 0.675,
+      "ci95_swap": [
+        0.6073,
+        0.7361
+      ],
+      "rate_orig_sub": 0.2,
+      "rate_swap_sub": 0.755,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          1,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "The result of subtraction for a=29 and b=142 is 113.",
+        "The maximum of the numbers 123 and 87 is 123. So, the result is 123.",
+        "The result of adding 86 and 156 is 242."
+      ]
+    }
+  },
+  "elapsed_s": 562.4
+}

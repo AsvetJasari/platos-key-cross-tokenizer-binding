@@ -1122,6 +1122,7 @@ def main() -> None:
     parser.add_argument("--layer-spectrum-scan", action="store_true", help="H41: Scan top1_var/r90 across ALL layers of --src and exit")
     parser.add_argument("--h43-op-transfer", action="store_true", help="H43: Causal operator/verb transfer (addition/subtraction/maximum) with native baseline & counterfactual swap")
     parser.add_argument("--h44-pc1-anatomy", action="store_true", help="H44: Token/position/coordinate anatomy of PC1 + causal internal ablation at L_onset and L16")
+    parser.add_argument("--h45-cross-lingual", action="store_true", help="H45: Cross-lingual DE->EN causal operator transfer (EN-only zero-cross vs bilingual heldout vs bilingual calibrated)")
     parser.add_argument("--onset-layer", type=int, default=3, help="H44: Onset layer of PC1 singularity (e.g. 2 Mistral, 3 Qwen3/Phi-3.5, 8 SmolLM2)")
     parser.add_argument("--probe-layer", type=int, default=16, help="H44: Mid-network probe layer (default: 16)")
     parser.add_argument("--plot-out", type=str, default="", help="Optional PNG path for layer-sweep plot")
@@ -1479,6 +1480,352 @@ def main() -> None:
             "cos_v1_onset_probe": round(cos_on_pr, 6),
             "full_prompt_profile": prof_summary,
             "ablation": ablation,
+            "elapsed_s": round(time.perf_counter() - t0, 1),
+        }
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h45_cross_lingual and args.hidden_bridge:
+        # H45: Cross-Lingual DE (non-cognate) -> EN Causal Operator Transfer.
+        # Compares: (1) EN-only fit (0% German in fit!), (2) Bilingual held-out fit (DE->EN pairs excluding test ops),
+        # (3) Bilingual calibrated fit (DE->EN pairs including test ops), with strict final-number grading.
+        ls_str, lt_str = args.hidden_bridge.split(":")
+        L_src, L_tgt = int(ls_str), int(lt_str)
+
+        def _match_final_number(ans: str, target_str: str) -> bool:
+            try:
+                tgt_val = float(target_str)
+            except Exception:
+                return False
+            # Prefer boxed or after last '=' if present, else last number in response
+            m_box = re.findall(r"\\boxed\{(-?\d+(?:\.\d+)?)\}", ans)
+            if m_box:
+                return abs(float(m_box[-1]) - tgt_val) < 1e-3
+            if "=" in ans:
+                tail = ans.rsplit("=", 1)[-1]
+                nums_tail = re.findall(r"-?\d+(?:\.\d+)?", tail)
+                if nums_tail:
+                    return abs(float(nums_tail[0]) - tgt_val) < 1e-3
+            nums = re.findall(r"-?\d+(?:\.\d+)?", ans)
+            if not nums:
+                return False
+            return abs(float(nums[-1]) - tgt_val) < 1e-3
+
+        # 3 strictly non-cognate German operators -> English operations
+        de_ops = [
+            ("addition", "zusammenzählen"),
+            ("subtraction", "abziehen"),
+            ("maximum", "größte Zahl"),
+        ]
+        rng_t = np.random.default_rng(args.seed)
+        tasks = []
+        for k in range(args.n_tasks):
+            en_op, de_op = de_ops[k % 3]
+            sw_en_op, sw_de_op = de_ops[(k + 1) % 3]
+            a_val = int(rng_t.integers(15, 180))
+            b_val = int(rng_t.integers(15, 180))
+            while abs(a_val - b_val) < 10:
+                b_val = int(rng_t.integers(15, 180))
+            def _eval(o: str, av: int, bv: int) -> str:
+                return str(av + bv) if o == "addition" else (str(av - bv) if o == "subtraction" else str(max(av, bv)))
+            pre_de = f"a={a_val}; b={b_val}. Aufgabe: "
+            suf_de = ". Berechne das Ergebnis für a und b. Antworte nur mit der Zahl."
+            pre_en = f"a={a_val}; b={b_val}. Operation: "
+            suf_en = ". Compute the result for a and b. Reply with only the number."
+            tasks.append({
+                "en_op": en_op, "de_op": de_op,
+                "sw_en_op": sw_en_op, "sw_de_op": sw_de_op,
+                "pre_de": pre_de, "suf_de": suf_de,
+                "pre_en": pre_en, "suf_en": suf_en,
+                "full_de": f"{pre_de}{de_op}{suf_de}",
+                "full_de_swap": f"{pre_de}{sw_de_op}{suf_de}",
+                "full_en": f"{pre_en}{en_op}{suf_en}",
+                "ans": _eval(en_op, a_val, b_val),
+                "swap_ans": _eval(sw_en_op, a_val, b_val),
+            })
+
+        # Anchor set 1: 100% English-only anchors (0% German!)
+        rng = np.random.default_rng(123)
+        en_op_words = [
+            "addition", "subtraction", "maximum", "minimum", "sum", "difference",
+            "product", "ratio", "average", "plus", "minus", "times", "divide",
+            "add", "subtract", "multiply", "larger", "smaller", "total", "delta",
+            "mean", "median", "modulo", "power", "remainder", "quotient",
+            "increase", "decrease", "combine", "compare", "highest", "lowest",
+            "greater", "lesser", "compute", "evaluate", "count", "scale",
+        ]
+        en_prefixes = ["", "Operation: ", "Action: ", "Task: ", "a=10; b=5. Operation: ", "a=42; b=17. Operation: ", "; ", "compute ", "apply "]
+        en_only_src: List[str] = []
+        for _ in range(1800):
+            en_only_src.append(f"{en_prefixes[int(rng.integers(0, len(en_prefixes)))]}{en_op_words[int(rng.integers(0, len(en_op_words)))]}")
+        for w in list(export_taxonomy_anchors())[:400]:
+            en_only_src.extend([f"{w}", f"concept: {w}", f"Operation: {w}"])
+
+        # Anchor set 2: Bilingual DE -> EN parallel pairs (strictly EXCLUDING the 3 test German ops)
+        biling_pairs_heldout = [
+            ("Summe", "sum"), ("Differenz", "difference"), ("Produkt", "product"), ("Quotient", "quotient"),
+            ("Durchschnitt", "average"), ("Mittelwert", "mean"), ("Rest", "remainder"), ("Potenz", "power"),
+            ("vermehren", "increase"), ("verringern", "decrease"), ("verbinden", "combine"), ("vergleichen", "compare"),
+            ("kleinste Zahl", "smallest"), ("niedrigster Wert", "lowest"), ("berechnen", "compute"), ("auswerten", "evaluate"),
+            ("zählen", "count"), ("skalieren", "scale"), ("teilen", "divide"), ("malnehmen", "multiply"),
+            ("Frequenz", "frequency"), ("Druck", "pressure"), ("Puffer", "buffer"), ("Signal", "signal"),
+            ("Filter", "filter"), ("Verstärkung", "gain"), ("Verzögerung", "delay"), ("Tiefe", "depth"),
+            ("Leistung", "power"), ("Grenze", "limit"), ("Breite", "width"), ("Höhe", "height"),
+            ("Haushalt", "budget"), ("Auftrag", "mandate"), ("Spannung", "voltage"), ("Strom", "current"),
+            ("Temperatur", "temperature"), ("Masse", "mass"), ("Geschwindigkeit", "velocity"), ("Gewicht", "weight"),
+            ("Kraftstoff", "fuel"), ("Reichweite", "range"), ("Abstand", "distance"), ("Zeit", "time"),
+            ("Wasser", "water"), ("Licht", "light"), ("Klang", "sound"), ("Welle", "wave"),
+            ("Stein", "stone"), ("Baum", "tree"), ("Haus", "house"), ("Stadt", "city"),
+            ("Tisch", "table"), ("Buch", "book"), ("Sprache", "language"), ("Zahl", "number"),
+            ("Wert", "value"), ("Menge", "amount"), ("Größe", "size"), ("Länge", "length"),
+            ("Anfang", "start"), ("Ende", "end"), ("Mitte", "middle"), ("Ergebnis", "result"),
+        ]
+        de_ctx_pairs = [
+            ("", ""), ("Aufgabe: ", "Operation: "), ("Begriff: ", "Concept: "),
+            ("a=10; b=5. Aufgabe: ", "a=10; b=5. Operation: "),
+            ("a=42; b=17. Aufgabe: ", "a=42; b=17. Operation: "),
+            ("; ", "; "), ("berechne ", "compute "),
+        ]
+        rng_b = np.random.default_rng(456)
+        bil_ho_src, bil_ho_tgt = [], []
+        for _ in range(2400):
+            de_w, en_w = biling_pairs_heldout[int(rng_b.integers(0, len(biling_pairs_heldout)))]
+            de_p, en_p = de_ctx_pairs[int(rng_b.integers(0, len(de_ctx_pairs)))]
+            bil_ho_src.append(f"{de_p}{de_w}")
+            bil_ho_tgt.append(f"{en_p}{en_w}")
+
+        # Anchor set 3: Bilingual calibrated (adds the 3 test DE->EN op pairs)
+        test_pairs = [("zusammenzählen", "addition"), ("abziehen", "subtraction"), ("größte Zahl", "maximum")]
+        bil_cal_src = list(bil_ho_src)
+        bil_cal_tgt = list(bil_ho_tgt)
+        for _ in range(300):
+            de_w, en_w = test_pairs[int(rng_b.integers(0, len(test_pairs)))]
+            de_p, en_p = de_ctx_pairs[int(rng_b.integers(0, len(de_ctx_pairs)))]
+            bil_cal_src.append(f"{de_p}{de_w}")
+            bil_cal_tgt.append(f"{en_p}{en_w}")
+
+        print(f"[H45] Cross-Lingual DE->EN Operator Transfer {args.src} (L{L_src}) -> {args.tgt} (L{L_tgt}) | method={args.fit_method} k={args.drop_pc_k} | N={len(tasks)}", flush=True)
+
+        # --- Phase 1: Donor (extract anchors + German task operator spans + donor native DE sanity check) ---
+        tok_src = AutoTokenizer.from_pretrained(args.src)
+        if tok_src.pad_token_id is None:
+            tok_src.pad_token_id = tok_src.eos_token_id
+        tok_src.padding_side = "right"
+        m_src = AutoModelForCausalLM.from_pretrained(args.src, dtype=torch.bfloat16).to(dev)
+        m_src.eval()
+
+        def _extract_last(mdl, tok, prompts: List[str], layer_idx: int) -> np.ndarray:
+            old_ps = tok.padding_side
+            tok.padding_side = "right"
+            chunks = []
+            with torch.no_grad():
+                for st in range(0, len(prompts), 64):
+                    enc = tok(prompts[st : st + 64], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(dev), enc["attention_mask"].to(dev)
+                    out = mdl(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    ar = torch.arange(inp.shape[0], device=dev)
+                    chunks.append(out.hidden_states[layer_idx][ar, lidx, :].detach().cpu().float().numpy())
+            tok.padding_side = old_ps
+            return np.concatenate(chunks, axis=0)
+
+        X_en_only = _extract_last(m_src, tok_src, en_only_src, L_src)
+        X_bil_cal = _extract_last(m_src, tok_src, bil_cal_src, L_src)
+        X_bil_ho = X_bil_cal[: len(bil_ho_src)]
+
+        # Extract German operator spans from donor
+        de_spans_orig: List[np.ndarray] = []
+        de_spans_swap: List[np.ndarray] = []
+        with torch.no_grad():
+            for t in tasks:
+                for full_s, op_w, dst_l in [(t["full_de"], t["de_op"], de_spans_orig), (t["full_de_swap"], t["sw_de_op"], de_spans_swap)]:
+                    enc_f = tok_src(full_s, return_tensors="pt", return_offsets_mapping=True, add_special_tokens=False)
+                    offs = enc_f["offset_mapping"][0].tolist()
+                    s0 = full_s.index(op_w)
+                    s1 = s0 + len(op_w)
+                    tidxs = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s0) < min(a1, s1)]
+                    out = m_src(input_ids=enc_f["input_ids"].to(dev), output_hidden_states=True, use_cache=False)
+                    dst_l.append(out.hidden_states[L_src][0, tidxs, :].detach().cpu().float().numpy())
+
+        # Donor native German baseline (sanity check: does donor understand the non-cognate German ops?)
+        pre_s_chat, suf_s_chat = _chat_wrap_affixes(tok_src) if args.chat_wrap else ("", "")
+        pad_s = tok_src.pad_token_id if tok_src.pad_token_id is not None else tok_src.eos_token_id
+        tok_src.padding_side = "left"
+        src_de_prompts = [f"{pre_s_chat}{t['full_de']}{suf_s_chat}" for t in tasks]
+        donor_ok_final, donor_ok_sub = 0, 0
+        donor_by_op: Dict[str, List[int]] = {}
+        donor_samples: List[str] = []
+        for bs in range(0, len(tasks), max(1, args.batch_size)):
+            chunk_p = src_de_prompts[bs : bs + max(1, args.batch_size)]
+            chunk_t = tasks[bs : bs + max(1, args.batch_size)]
+            enc = tok_src(chunk_p, return_tensors="pt", padding=True, add_special_tokens=False).to(dev)
+            ml = enc["input_ids"].shape[1]
+            with torch.no_grad():
+                gen = m_src.generate(input_ids=enc["input_ids"], attention_mask=enc["attention_mask"], max_new_tokens=48, do_sample=False, pad_token_id=pad_s)
+            for bi, t in enumerate(chunk_t):
+                ans = tok_src.decode(gen[bi, ml:], skip_special_tokens=True)
+                if len(donor_samples) < 3:
+                    donor_samples.append(ans)
+                donor_by_op.setdefault(t["de_op"], [0, 0])[1] += 1
+                if _match_final_number(ans, t["ans"]):
+                    donor_ok_final += 1
+                    donor_by_op[t["de_op"]][0] += 1
+                if match_number(ans, t["ans"]):
+                    donor_ok_sub += 1
+        print(f"  [H45-DONOR-DE] native German final={donor_ok_final}/{len(tasks)} ({donor_ok_final/len(tasks)*100:.1f}%) | by_op={donor_by_op} | samples={donor_samples[:2]}", flush=True)
+
+        del m_src
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        # --- Phase 2: Recipient ---
+        tok_tgt = AutoTokenizer.from_pretrained(args.tgt)
+        if tok_tgt.pad_token_id is None:
+            tok_tgt.pad_token_id = tok_tgt.eos_token_id
+        tok_tgt.padding_side = "right"
+        m_tgt = AutoModelForCausalLM.from_pretrained(args.tgt, dtype=torch.bfloat16).to(dev)
+        m_tgt.eval()
+
+        Y_en_only = _extract_last(m_tgt, tok_tgt, en_only_src, L_tgt)
+        Y0_en_only = _extract_last(m_tgt, tok_tgt, en_only_src, 0)
+        Y_bil_cal = _extract_last(m_tgt, tok_tgt, bil_cal_tgt, L_tgt)
+        Y0_bil_cal = _extract_last(m_tgt, tok_tgt, bil_cal_tgt, 0)
+        Y_bil_ho, Y0_bil_ho = Y_bil_cal[: len(bil_ho_tgt)], Y0_bil_cal[: len(bil_ho_tgt)]
+
+        h45_method = "platos_key" if args.fit_method == "auto" else args.fit_method
+
+        def _fit_bundle(X: np.ndarray, Y: np.ndarray, Y0: np.ndarray, tag: str):
+            mu_x = X.mean(axis=0, keepdims=True)
+            mu_y = Y.mean(axis=0, keepdims=True)
+            mu_y0 = Y0.mean(axis=0, keepdims=True)
+            Xc, Yc, Y0c = X - mu_x, Y - mu_y, Y0 - mu_y0
+            p_rng = np.random.default_rng(123)
+            perm = p_rng.permutation(len(X))
+            n_tr = int(0.9 * len(perm))
+            tr_i, va_i = perm[:n_tr].tolist(), perm[n_tr:].tolist()
+            W_v, _ = fit_bridge(Xc[tr_i], Yc[tr_i], list(range(len(tr_i))), list(range(len(tr_i))), h45_method, drop_pc_k=args.drop_pc_k)
+            pred_v = Xc[va_i] @ W_v
+            val_ccos = float(np.mean(np.sum(pred_v * Yc[va_i], axis=1) / ((np.linalg.norm(pred_v, axis=1) * np.linalg.norm(Yc[va_i], axis=1)) + 1e-8)))
+            ids_a = list(range(len(X)))
+            W_h, tr_ccos = fit_bridge(Xc, Yc, ids_a, ids_a, h45_method, drop_pc_k=args.drop_pc_k)
+            W_0, _ = fit_bridge(Xc, Y0c, ids_a, ids_a, h45_method, drop_pc_k=args.drop_pc_k)
+            print(f"  [H45-FIT:{tag}] n={len(X)} train_cCos={tr_ccos:.4f} val_cCos={val_ccos:.4f}", flush=True)
+            return {"mu_x": mu_x, "mu_y": mu_y, "mu_y0": mu_y0, "W_h": W_h, "W_0": W_0, "val_cCos": round(val_ccos, 4), "train_cCos": round(tr_ccos, 4)}
+
+        fit_en_only = _fit_bundle(X_en_only, Y_en_only, Y0_en_only, "en_only_zero_cross")
+        fit_bil_ho = _fit_bundle(X_bil_ho, Y_bil_ho, Y0_bil_ho, "bilingual_heldout")
+        fit_bil_cal = _fit_bundle(X_bil_cal, Y_bil_cal, Y0_bil_cal, "bilingual_calibrated")
+
+        pre_chat, suf_chat = _chat_wrap_affixes(tok_tgt) if args.chat_wrap else ("", "")
+        E_tgt = m_tgt.get_input_embeddings()
+        pre_chat_e = E_tgt(tok_tgt(pre_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if pre_chat else torch.empty((1, 0, m_tgt.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        suf_chat_e = E_tgt(tok_tgt(suf_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if suf_chat else torch.empty((1, 0, m_tgt.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        pad_id = tok_tgt.pad_token_id if tok_tgt.pad_token_id is not None else tok_tgt.eos_token_id
+        pad_tok_emb = E_tgt(torch.tensor([[pad_id]], device=dev))[0]
+
+        def _run_h45_pass(tag: str, bundle, mode: str) -> Dict[str, object]:
+            # mode in {"native_en", "de_orig", "de_swap"}
+            items = []
+            for ti, t in enumerate(tasks):
+                if mode == "native_en":
+                    ids = tok_tgt(t["full_en"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+                    emb = torch.cat([pre_chat_e, E_tgt(ids), suf_chat_e], dim=1)
+                    items.append((t, emb, []))
+                else:
+                    pre_ids = tok_tgt(t["pre_en"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+                    suf_ids = tok_tgt(t["suf_en"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+                    pre_e, suf_e = E_tgt(pre_ids), E_tgt(suf_ids)
+                    raw_sp = de_spans_orig[ti] if mode == "de_orig" else de_spans_swap[ti]
+                    h_hid = torch.from_numpy((raw_sp - bundle["mu_x"]) @ bundle["W_h"] + bundle["mu_y"]).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    h_l0 = torch.from_numpy((raw_sp - bundle["mu_x"]) @ bundle["W_0"] + bundle["mu_y0"]).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    sp_pos = pre_chat_e.shape[1] + pre_e.shape[1]
+                    emb = torch.cat([pre_chat_e, pre_e, h_l0, suf_e, suf_chat_e], dim=1)
+                    items.append((t, emb, [(sp_pos, h_hid)]))
+
+            gen_bs = max(1, args.batch_size)
+            ok_orig_f, ok_swap_f, ok_orig_sub, ok_swap_sub = 0, 0, 0, 0
+            by_op_f: Dict[str, List[int]] = {}
+            samples = []
+            for bs in range(0, len(items), gen_bs):
+                chunk = items[bs : bs + gen_bs]
+                ml = max(it[1].shape[1] for it in chunk)
+                bsz = len(chunk)
+                d_t = chunk[0][1].shape[2]
+                padded = pad_tok_emb.view(1, 1, d_t).expand(bsz, ml, d_t).clone()
+                amask = torch.zeros((bsz, ml), dtype=torch.long, device=dev)
+                bspans = []
+                for bi, (_t, em, sps) in enumerate(chunk):
+                    off = ml - em.shape[1]
+                    padded[bi, off:, :] = em[0]
+                    amask[bi, off:] = 1
+                    bspans.append([(off + sp_i, sp_t) for sp_i, sp_t in sps])
+
+                def _hk(_m, _in, out):
+                    hs = out[0] if isinstance(out, tuple) else out
+                    if hs.shape[1] > 1:
+                        hs = hs.clone()
+                        for bi, sps in enumerate(bspans):
+                            for sp_i, sp_t in sps:
+                                hs[bi, sp_i : sp_i + sp_t.shape[1], :] = sp_t[0]
+                        return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                    return out
+
+                hdl = m_tgt.model.layers[L_tgt - 1].register_forward_hook(_hk) if (mode != "native_en" and L_tgt > 0) else None
+                try:
+                    with torch.no_grad():
+                        gen = m_tgt.generate(inputs_embeds=padded, attention_mask=amask, max_new_tokens=48, do_sample=False, pad_token_id=pad_id)
+                finally:
+                    if hdl is not None:
+                        hdl.remove()
+                for bi, (t, _em, _sps) in enumerate(chunk):
+                    ans = tok_tgt.decode(gen[bi], skip_special_tokens=True)
+                    if len(samples) < 3:
+                        samples.append(ans)
+                    by_op_f.setdefault(t["de_op"], [0, 0])[1] += 1
+                    if _match_final_number(ans, t["ans"]):
+                        ok_orig_f += 1
+                        by_op_f[t["de_op"]][0] += 1
+                    if _match_final_number(ans, t["swap_ans"]):
+                        ok_swap_f += 1
+                    if match_number(ans, t["ans"]):
+                        ok_orig_sub += 1
+                    if match_number(ans, t["swap_ans"]):
+                        ok_swap_sub += 1
+
+            ci_o = _wilson_ci95(ok_orig_f, len(tasks))
+            ci_s = _wilson_ci95(ok_swap_f, len(tasks))
+            r = {
+                "ok_orig_final": ok_orig_f, "rate_orig_final": round(ok_orig_f / len(tasks), 4), "ci95_orig": list(ci_o),
+                "ok_swap_final": ok_swap_f, "rate_swap_final": round(ok_swap_f / len(tasks), 4), "ci95_swap": list(ci_s),
+                "rate_orig_sub": round(ok_orig_sub / len(tasks), 4), "rate_swap_sub": round(ok_swap_sub / len(tasks), 4),
+                "by_op_final": by_op_f, "samples": samples,
+            }
+            print(f"  [H45] {tag:26s}: orig_final={ok_orig_f:3d}/{len(tasks)} ({r['rate_orig_final']*100:5.1f}%) | swap_final={ok_swap_f:3d}/{len(tasks)} ({r['rate_swap_final']*100:5.1f}%) | by_op={by_op_f} | samples={samples[:2]}", flush=True)
+            return r
+
+        res_all = {
+            "donor_native_de": {"ok_final": donor_ok_final, "rate_final": round(donor_ok_final / len(tasks), 4), "rate_sub": round(donor_ok_sub / len(tasks), 4), "by_op": donor_by_op, "samples": donor_samples},
+            "tgt_native_en": _run_h45_pass("tgt_native_en", None, "native_en"),
+            "en_only_de_to_en": _run_h45_pass("en_only_de_to_en", fit_en_only, "de_orig"),
+            "en_only_de_to_en_swap": _run_h45_pass("en_only_de_to_en_swap", fit_en_only, "de_swap"),
+            "biling_ho_de_to_en": _run_h45_pass("biling_ho_de_to_en", fit_bil_ho, "de_orig"),
+            "biling_ho_de_to_en_swap": _run_h45_pass("biling_ho_de_to_en_swap", fit_bil_ho, "de_swap"),
+            "biling_cal_de_to_en": _run_h45_pass("biling_cal_de_to_en", fit_bil_cal, "de_orig"),
+            "biling_cal_de_to_en_swap": _run_h45_pass("biling_cal_de_to_en_swap", fit_bil_cal, "de_swap"),
+        }
+        summary = {
+            "src": args.src, "tgt": args.tgt, "L_src": L_src, "L_tgt": L_tgt,
+            "fit_method": h45_method, "drop_pc_k": args.drop_pc_k,
+            "n_tasks": len(tasks), "seed": args.seed,
+            "fits": {
+                "en_only": {"val_cCos": fit_en_only["val_cCos"], "train_cCos": fit_en_only["train_cCos"]},
+                "bilingual_heldout": {"val_cCos": fit_bil_ho["val_cCos"], "train_cCos": fit_bil_ho["train_cCos"]},
+                "bilingual_calibrated": {"val_cCos": fit_bil_cal["val_cCos"], "train_cCos": fit_bil_cal["train_cCos"]},
+            },
+            "results": res_all,
             "elapsed_s": round(time.perf_counter() - t0, 1),
         }
         if args.json_out:

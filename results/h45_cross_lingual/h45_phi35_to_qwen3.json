@@ -1,0 +1,296 @@
+{
+  "src": "microsoft/Phi-3.5-mini-instruct",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key_drop_pc1",
+  "drop_pc_k": 1,
+  "n_tasks": 200,
+  "seed": 42,
+  "fits": {
+    "en_only": {
+      "val_cCos": 0.7908,
+      "train_cCos": 0.8254
+    },
+    "bilingual_heldout": {
+      "val_cCos": 0.8651,
+      "train_cCos": 0.882
+    },
+    "bilingual_calibrated": {
+      "val_cCos": 0.8616,
+      "train_cCos": 0.8784
+    }
+  },
+  "results": {
+    "donor_native_de": {
+      "ok_final": 164,
+      "rate_final": 0.82,
+      "rate_sub": 0.825,
+      "by_op": {
+        "zusammenz\u00e4hlen": [
+          61,
+          67
+        ],
+        "abziehen": [
+          37,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          66,
+          66
+        ]
+      },
+      "samples": [
+        "171",
+        "-44\n25",
+        "156"
+      ]
+    },
+    "tgt_native_en": {
+      "ok_orig_final": 189,
+      "rate_orig_final": 0.945,
+      "ci95_orig": [
+        0.9042,
+        0.969
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.975,
+      "rate_swap_sub": 0.165,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          63,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          60,
+          66
+        ]
+      },
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "The result of the maximum operation on a = 86 and b = 156 is:\n\n**156**"
+      ]
+    },
+    "en_only_de_to_en": {
+      "ok_orig_final": 126,
+      "rate_orig_final": 0.63,
+      "ci95_orig": [
+        0.5612,
+        0.6939
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.805,
+      "rate_swap_sub": 0.095,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          50,
+          67
+        ],
+        "abziehen": [
+          54,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          22,
+          66
+        ]
+      },
+      "samples": [
+        "Let's compute the result of adding a and b:\n\n$$\na + b = 29 + 142 = 171\n$$\n\nThe result is **171**.",
+        "123 - 87 = 36",
+        "To compute the \"largest largest\" (i.e., the largest number that is a divisor of both a and b), we need to find the **greatest common divisor (GCD)** of 86 and 156"
+      ]
+    },
+    "en_only_de_to_en_swap": {
+      "ok_orig_final": 4,
+      "rate_orig_final": 0.02,
+      "ci95_orig": [
+        0.0078,
+        0.0503
+      ],
+      "ok_swap_final": 115,
+      "rate_swap_final": 0.575,
+      "ci95_swap": [
+        0.5057,
+        0.6415
+      ],
+      "rate_orig_sub": 0.055,
+      "rate_swap_sub": 0.75,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          4,
+          66
+        ]
+      },
+      "samples": [
+        "29 - 142 = -113",
+        "To compute the \"largest maximum\" of `a` and `b`, we find the maximum value between `a` and `b`.\n\nGiven:\n- `a = 123`\n- `b = 87`\n\n",
+        "Let's compute the result of adding a and b:\n\n$$\na + b = 86 + 156 = 242\n$$\n\nThe result is **242**."
+      ]
+    },
+    "biling_ho_de_to_en": {
+      "ok_orig_final": 6,
+      "rate_orig_final": 0.03,
+      "ci95_orig": [
+        0.0138,
+        0.0639
+      ],
+      "ok_swap_final": 29,
+      "rate_swap_final": 0.145,
+      "ci95_swap": [
+        0.1029,
+        0.2005
+      ],
+      "rate_orig_sub": 0.2,
+      "rate_swap_sub": 0.325,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          6,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "Let's break down the operation: \"combine the addends and sum.\"\n\nGiven:\n- $ a = 29 $\n- $ b = 142 $\n\nOperation: $ a + b $\n\n$$\n29 + 1",
+        "Let's break down the operation \"divide\" for the numbers a = 123 and b = 87.\n\n### Step 1: Understand the operation\nThe operation is \"divide\" (i.e., a \u00f7 b",
+        "The smallest number between 86 and 156 is 86.\n\n**Answer:** 86"
+      ]
+    },
+    "biling_ho_de_to_en_swap": {
+      "ok_orig_final": 27,
+      "rate_orig_final": 0.135,
+      "ci95_orig": [
+        0.0945,
+        0.1893
+      ],
+      "ok_swap_final": 10,
+      "rate_swap_final": 0.05,
+      "ci95_swap": [
+        0.0274,
+        0.0896
+      ],
+      "rate_orig_sub": 0.21,
+      "rate_swap_sub": 0.235,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          27,
+          66
+        ]
+      },
+      "samples": [
+        "Let's compute the result of the operation \"divide\" for $ a = 29 $ and $ b = 142 $.\n\nWe perform the division:\n\n$$\n\\frac{a}{b} = \\frac{2",
+        "The smallest number between 123 and 87 is 87.\n\n**Answer:** 87",
+        "Let's break down the operation:\n\n- **a = 86**\n- **b = 156**\n\n**Operation:** \"combine\" (i.e., add)\n\n**Result:**  \n86 + 156 ="
+      ]
+    },
+    "biling_cal_de_to_en": {
+      "ok_orig_final": 160,
+      "rate_orig_final": 0.8,
+      "ci95_orig": [
+        0.7391,
+        0.8495
+      ],
+      "ok_swap_final": 4,
+      "rate_swap_final": 0.02,
+      "ci95_swap": [
+        0.0078,
+        0.0503
+      ],
+      "rate_orig_sub": 0.775,
+      "rate_swap_sub": 0.23,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          58,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          36,
+          66
+        ]
+      },
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "To compute the \"maximum\" of `a` and `b`:\n\n- `a = 86`\n- `b = 156`\n\nThe **maximum** of 86 and 156 is **1"
+      ]
+    },
+    "biling_cal_de_to_en_swap": {
+      "ok_orig_final": 0,
+      "rate_orig_final": 0.0,
+      "ci95_orig": [
+        0.0,
+        0.0188
+      ],
+      "ok_swap_final": 157,
+      "rate_swap_final": 0.785,
+      "ci95_swap": [
+        0.723,
+        0.8363
+      ],
+      "rate_orig_sub": 0.165,
+      "rate_swap_sub": 0.77,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "Let's perform the operation:  \n**Subtraction** (a - b)  \nGiven:  \na = 29  \nb = 142  \n\nResult:  \n29 - 142 = -113",
+        "The \"maximum\" operation between two numbers is simply the larger of the two. \n\nSince $ a = 123 $ and $ b = 87 $, the maximum is:\n\n$$\n\\boxed{123}\n",
+        "86 + 156 = 242"
+      ]
+    }
+  },
+  "elapsed_s": 188.8
+}

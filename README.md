@@ -6,7 +6,7 @@
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer Variable Binding and Phi-3.5 Rank-1 Outlier Spike (H31b-H38)" />
 </p>
 
-Independent empirical follow-up (Nov 28 – Dec 22, 2026; falsification series `H1`–`H44`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+Independent empirical follow-up (Nov 28 – Dec 22, 2026; falsification series `H1`–`H45`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
 
 Starting from an initial question on applying closed-form hidden-state transfer *beyond single-entity factual recall* to structured computation, this repository tests **cross-tokenizer multi-variable binding** (`SentencePiece L16 → BPE L1`) under strict causal counterfactual controls (`N = 200`, `seed = 42`), directly comparing centered Ridge regression against Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -60,6 +60,7 @@ The labels `H31b`–`H38` are sequential falsification hypothesis IDs retained v
 - **`H42`** — `8×` scale check on `Qwen/Qwen3-14B` (`d = 5120`, `L20 → L1` into `Qwen3-1.7B` and `Mistral-7B`, `N = 200`, `results/h41_h44/`).
 - **`H43`** — Causal operator/verb transfer (`addition` / `subtraction` / `maximum`, `N = 200`, `results/h41_h44/`).
 - **`H44`** — Mechanistic anatomy of `PC1` (neuron coordinates, position-0 concentration, residual persistence) + causal internal ablation (`pos0` vs. `pos>0` at `L_onset` and `L16`, `N = 100`, `results/h41_h44/`).
+- **`H45`** — Cross-lingual `German → English` causal transfer on strictly non-cognate operators (`zusammenzählen`, `abziehen`, `größte Zahl`) comparing `EN-only` (`0 %` German in fit) vs. `Bilingual Held-Out` vs. `Bilingual Calibrated` (`N = 200`, strict final-number grading, `results/h45_cross_lingual/`).
 
 ---
 
@@ -202,6 +203,28 @@ Removing `PC1` on **token `0`** breaks the model's attention sink (`98 % → 0 %
 
 ---
 
+## Cross-Lingual Non-Cognate Transfer (`H45`: German → English, `0 %` German in Fit, `N = 200`)
+
+<p align="center">
+  <img src="assets/h45_cross_lingual_de_to_en.png" width="96%" alt="Cross-Lingual German to English Non-Cognate Operator Transfer (H45)" />
+</p>
+
+Directly testing the p. 8 limitation of *Plato's Key* (*"Since we evaluate only English prompts..."*), donor model $A$ reads a full German prompt containing **strictly non-cognate German operators** (`zusammenzählen` → `+`, `abziehen` → `-`, `größte Zahl` → `max`, `0 %` lexical overlap with English) and injects the mapped span into recipient $B$'s English prompt (`Operation: [INJECTED DE VECTOR]`). Graded with a **strict final-number parser** (`0.0 %` operand-echo on counterfactual swaps); raw JSONs in [`results/h45_cross_lingual/`](results/h45_cross_lingual/).
+
+| Donor (DE) → Recipient (EN) (`N = 200`) | Donor Native `DE` | Recip. Native `EN` | **`EN-only` (`0 %` DE in Fit)** `Transfer / Swap` (`orig` in Swap) | `Bilingual Held-Out` `Transfer / Swap` | `Bilingual Calibrated` `Transfer / Swap` (`orig` in Swap) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen3-1.7B → Mistral-7B`** (`Drop-PC1`, `BPE→SP`) | **`99.0 %`** | `78.0 %` | **`75.5 %` / `75.5 %`** (`0.0 %`) | `5.5 %` / `5.5 %` | `72.5 %` / `72.5 %` (`0.5 %`) |
+| **`Qwen3-14B → Mistral-7B`** (`Drop-PC1`, `14B→7B`) | **`92.5 %`** | `78.0 %` | **`68.5 %` / `65.5 %`** (`1.0 %`) | `27.5 %` / `31.5 %` | `72.5 %` / `67.5 %` (`0.5 %`) |
+| **`Phi-3.5 → Qwen3-1.7B`** (`Drop-PC1`, `SP→BPE`) | `82.0 %` | `94.5 %` | **`63.0 %` / `57.5 %`** (`2.0 %`) | `3.0 %` / `5.0 %` | **`80.0 %` / `78.5 %`** (`0.0 %`) |
+| **`Mistral-7B → Qwen3-1.7B`** (raw, `SP→BPE`) | `76.0 %` | `94.5 %` | `26.0 %` / `24.0 %` (`9.0 %`) | `10.5 %` / `13.0 %` | **`86.5 %` / `82.5 %`** (`0.0 %`) |
+| **`SmolLM2-1.7B → Qwen3-1.7B`** (`Drop-PC1`, EN control) | `52.5 %` | `94.5 %` | `16.0 %` / `12.5 %` (`16.5 %`) | `24.5 %` / `21.0 %` | **`81.0 %` / `78.5 %`** (`0.0 %`) |
+
+- **Zero-cross interlingual geometry (`EN-only`, `0 %` German in fit):** On strongly multilingual donors (`Qwen3-1.7B`, `Qwen3-14B`, `Phi-3.5`), an alignment fit **solely on English anchors** transfers non-cognate German operators directly into an English recipient across incompatible tokenizers (`Qwen3-1.7B → Mistral-7B`: **`75.5 %`** transfer / **`75.5 %`** counterfactual swap = `96.8 %` of Mistral's native English ceiling, `0.0 %` old operator).
+- **Donor-competence control & bilingual dictionary recovery:** Donors with weaker native German (`Mistral-7B` `76 %`, `SmolLM2` `52.5 %`) fail `EN-only` (`26.0 %` / `16.0 %`), yet all 5 pairs jump to **`72.5–86.5 %`** (`67.5–82.5 %` swap, `0.0–0.5 %` old operator) once calibrated with a bilingual Data Dictionary (`bilingual_calibrated`).
+- **Falsification of small bilingual held-out dictionaries (`3.0–27.5 %`):** Fitting on 64 general `DE → EN` word pairs *excluding* the test operators underperforms the clean monolingual `EN-only` rotation across every multilingual donor (skewing unseen terms toward nearby training pairs, e.g. `größte Zahl` pulled toward `kleinste Zahl → smallest`).
+
+---
+
 ## Task & Causal Control Design
 
 To eliminate positional and magnitude heuristics (which previously allowed 2-variable tasks to score `90–95 %` without reading variable names), each of the `N = 200` prompts contains **three variables with a numeric distractor** across 3 domains (`signal`, `textile`, `politics`), with randomized slot order and balanced distractor regimes (`largest = 67`, `middle = 67`, `smallest = 66`):
@@ -299,6 +322,13 @@ python3 platos_key_downstream_bench.py \
   --src Qwen/Qwen3-1.7B --device cuda --batch-size 50 --chat-wrap \
   --h44-pc1-anatomy --onset-layer 3 --probe-layer 16 --n-tasks 100 --seed 42 \
   --json-out out_h44_qwen3.json
+
+# H45: Cross-Lingual DE -> EN Non-Cognate Operator Transfer (0% German EN-only vs. Bilingual, N = 200)
+python3 platos_key_downstream_bench.py \
+  --src Qwen/Qwen3-1.7B --tgt mistralai/Mistral-7B-Instruct-v0.3 \
+  --device cuda --batch-size 50 --chat-wrap --hidden-bridge 16:1 \
+  --h45-cross-lingual --fit-method platos_key_drop_pc1 --drop-pc-k 1 \
+  --n-tasks 200 --seed 42 --json-out out_h45_qwen3_to_mistral.json
 ```
 
 ---

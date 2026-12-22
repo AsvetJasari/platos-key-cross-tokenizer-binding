@@ -1,0 +1,296 @@
+{
+  "src": "mistralai/Mistral-7B-Instruct-v0.3",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key",
+  "drop_pc_k": 1,
+  "n_tasks": 200,
+  "seed": 42,
+  "fits": {
+    "en_only": {
+      "val_cCos": 0.7321,
+      "train_cCos": 0.7649
+    },
+    "bilingual_heldout": {
+      "val_cCos": 0.8354,
+      "train_cCos": 0.8542
+    },
+    "bilingual_calibrated": {
+      "val_cCos": 0.8294,
+      "train_cCos": 0.8463
+    }
+  },
+  "results": {
+    "donor_native_de": {
+      "ok_final": 152,
+      "rate_final": 0.76,
+      "rate_sub": 0.79,
+      "by_op": {
+        "zusammenz\u00e4hlen": [
+          51,
+          67
+        ],
+        "abziehen": [
+          36,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          65,
+          66
+        ]
+      },
+      "samples": [
+        "Die Zahl, die man erh\u00e4lt, indem man die Zahlen a=29 und b=142 zusammenz\u00e4hlt, ist 171.",
+        "336",
+        "156"
+      ]
+    },
+    "tgt_native_en": {
+      "ok_orig_final": 189,
+      "rate_orig_final": 0.945,
+      "ci95_orig": [
+        0.9042,
+        0.969
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.975,
+      "rate_swap_sub": 0.165,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          63,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          60,
+          66
+        ]
+      },
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "The result of the maximum operation on a = 86 and b = 156 is:\n\n**156**"
+      ]
+    },
+    "en_only_de_to_en": {
+      "ok_orig_final": 52,
+      "rate_orig_final": 0.26,
+      "ci95_orig": [
+        0.2041,
+        0.3249
+      ],
+      "ok_swap_final": 20,
+      "rate_swap_final": 0.1,
+      "ci95_swap": [
+        0.0657,
+        0.1494
+      ],
+      "rate_orig_sub": 0.31,
+      "rate_swap_sub": 0.165,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          1,
+          67
+        ],
+        "abziehen": [
+          19,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          32,
+          66
+        ]
+      },
+      "samples": [
+        "Let's break down the operation \"summer-winter-count\" (a play on words, not a real mathematical operation):\n\n- **summer** = 29\n- **winter** = 142\n- **count",
+        "Let's compute the result of the operation \"buye subtract\" (which is a bit ambiguous, but we'll assume it means \"subtract\" for now).\n\nGiven:\n- $ a = 123 $\n- $ b = ",
+        "The operation \"largest greater\" means finding the largest number that is greater than the smaller one. Since $ a = 86 $ and $ b = 156 $, the largest number greater than 86 is "
+      ]
+    },
+    "en_only_de_to_en_swap": {
+      "ok_orig_final": 18,
+      "rate_orig_final": 0.09,
+      "ci95_orig": [
+        0.0577,
+        0.1378
+      ],
+      "ok_swap_final": 48,
+      "rate_swap_final": 0.24,
+      "ci95_swap": [
+        0.1861,
+        0.3037
+      ],
+      "rate_orig_sub": 0.3,
+      "rate_swap_sub": 0.27,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          1,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          17,
+          66
+        ]
+      },
+      "samples": [
+        "To compute the \"bad\" (or \"bad\") operation \"butter\" (or \"bad\") between a = 29 and b = 142, we follow the definition of the \"bad\" operation:\n\n**\"",
+        "The operation \"largest greater equal\" means finding the largest number that is greater than or equal to both a and b.\n\nGiven:\n- $ a = 123 $\n- $ b = 87 $\n\nThe largest number that",
+        "Let's break down the operation \"combine\" and \"separate\" for the numbers a = 86 and b = 156.\n\n### Step 1: Combine (Add)\n$$\na + b = 86"
+      ]
+    },
+    "biling_ho_de_to_en": {
+      "ok_orig_final": 21,
+      "rate_orig_final": 0.105,
+      "ci95_orig": [
+        0.0697,
+        0.1552
+      ],
+      "ok_swap_final": 25,
+      "rate_swap_final": 0.125,
+      "ci95_swap": [
+        0.0861,
+        0.178
+      ],
+      "rate_orig_sub": 0.095,
+      "rate_swap_sub": 0.275,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          3,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          18,
+          66
+        ]
+      },
+      "samples": [
+        "Let's break down the operation \"sum, multiply, count\" for the given values:\n\n- **a = 29**\n- **b = 142**\n\n### Step 1: Sum (add)\n$$\na +",
+        "Let's compute the result for the given operations:\n\n- **a = 123**\n- **b = 87**\n- **Operation: \"store\" (assuming \"store\" is a typo for \"multiply\")**\n\n###",
+        "Let's break down the operation: \"smallest\" and \"largest\" are opposites, so the result should be the **smallest** of the two numbers.\n\nGiven:\n- $ a = 86 $\n- $ b"
+      ]
+    },
+    "biling_ho_de_to_en_swap": {
+      "ok_orig_final": 30,
+      "rate_orig_final": 0.15,
+      "ci95_orig": [
+        0.1071,
+        0.2061
+      ],
+      "ok_swap_final": 26,
+      "rate_swap_final": 0.13,
+      "ci95_swap": [
+        0.0903,
+        0.1837
+      ],
+      "rate_orig_sub": 0.09,
+      "rate_swap_sub": 0.19,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          30,
+          66
+        ]
+      },
+      "samples": [
+        "Let's perform the operation \"multiply\" on the numbers a = 29 and b = 142.\n\n**Step 1:** Multiply 29 by 142.\n\n$$\n29 \\times 14",
+        "Let's break down the operation \"smallest to largest\" for the numbers a = 123 and b = 87.\n\n- The **smallest** number is 87.\n- The **largest** number is",
+        "Let's break down the operation step by step:\n\n- **a = 86**\n- **b = 156**\n\n**Operation: \"sum, multiply, count\"**\n\n1. **Sum**: 86 + "
+      ]
+    },
+    "biling_cal_de_to_en": {
+      "ok_orig_final": 173,
+      "rate_orig_final": 0.865,
+      "ci95_orig": [
+        0.8107,
+        0.9055
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.965,
+      "rate_swap_sub": 0.175,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          67,
+          67
+        ],
+        "abziehen": [
+          65,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          41,
+          66
+        ]
+      },
+      "samples": [
+        "29 + 142 = 171",
+        "123 - 87 = 36",
+        "Let's break down the operation \"maximum\" for the given values:\n\n- $ a = 86 $\n- $ b = 156 $\n\nThe **maximum** of two numbers is the larger one.\n\nSo, the result is"
+      ]
+    },
+    "biling_cal_de_to_en_swap": {
+      "ok_orig_final": 0,
+      "rate_orig_final": 0.0,
+      "ci95_orig": [
+        0.0,
+        0.0188
+      ],
+      "ok_swap_final": 165,
+      "rate_swap_final": 0.825,
+      "ci95_swap": [
+        0.7664,
+        0.8714
+      ],
+      "rate_orig_sub": 0.17,
+      "rate_swap_sub": 0.925,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "29 - 142 = -113",
+        "The operation \"maximum\" means finding the larger of the two numbers.\n\nGiven:\n- $ a = 123 $\n- $ b = 87 $\n\nThe maximum of $ a $ and $ b $ is $ 12",
+        "86 + 156 = 242"
+      ]
+    }
+  },
+  "elapsed_s": 246.7
+}

@@ -1,0 +1,296 @@
+{
+  "src": "Qwen/Qwen3-1.7B",
+  "tgt": "mistralai/Mistral-7B-Instruct-v0.3",
+  "L_src": 16,
+  "L_tgt": 1,
+  "fit_method": "platos_key_drop_pc1",
+  "drop_pc_k": 1,
+  "n_tasks": 200,
+  "seed": 42,
+  "fits": {
+    "en_only": {
+      "val_cCos": 0.7468,
+      "train_cCos": 0.7888
+    },
+    "bilingual_heldout": {
+      "val_cCos": 0.7793,
+      "train_cCos": 0.8017
+    },
+    "bilingual_calibrated": {
+      "val_cCos": 0.7708,
+      "train_cCos": 0.7938
+    }
+  },
+  "results": {
+    "donor_native_de": {
+      "ok_final": 198,
+      "rate_final": 0.99,
+      "rate_sub": 0.99,
+      "by_op": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          66,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          66,
+          66
+        ]
+      },
+      "samples": [
+        "Die Summe von $ a = 29 $ und $ b = 142 $ ist:\n\n$$\n29 + 142 = 171\n$$\n\nAntwort: **171**",
+        "123 - 87 = 36",
+        "Die gr\u00f6\u00dfte Zahl zwischen 86 und 156 ist **156**."
+      ]
+    },
+    "tgt_native_en": {
+      "ok_orig_final": 156,
+      "rate_orig_final": 0.78,
+      "ci95_orig": [
+        0.7176,
+        0.8318
+      ],
+      "ok_swap_final": 0,
+      "rate_swap_final": 0.0,
+      "ci95_swap": [
+        0.0,
+        0.0188
+      ],
+      "rate_orig_sub": 0.845,
+      "rate_swap_sub": 0.005,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          66,
+          67
+        ],
+        "abziehen": [
+          37,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          53,
+          66
+        ]
+      },
+      "samples": [
+        "171",
+        "34.6\n\nHere's the explanation:\n\n1. Convert both a and b to floating point numbers since one of them is an integer and the other is a float.\n2. Perform the subtr",
+        "156"
+      ]
+    },
+    "en_only_de_to_en": {
+      "ok_orig_final": 151,
+      "rate_orig_final": 0.755,
+      "ci95_orig": [
+        0.691,
+        0.8094
+      ],
+      "ok_swap_final": 1,
+      "rate_swap_final": 0.005,
+      "ci95_swap": [
+        0.0009,
+        0.0278
+      ],
+      "rate_orig_sub": 0.82,
+      "rate_swap_sub": 0.05,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          64,
+          67
+        ],
+        "abziehen": [
+          24,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          63,
+          66
+        ]
+      },
+      "samples": [
+        "The sum of 29 and 142 is 171.",
+        "The operation you've asked for, \"decrease,\" is not defined for both a numeric string (a=123) and a float (b=87). However, if you meant to subtract, the",
+        "The larger of the two numbers is 156. So, there is no need to compute a \"largest largest average\" in this case, as the larger number is already one of the original numbers."
+      ]
+    },
+    "en_only_de_to_en_swap": {
+      "ok_orig_final": 0,
+      "rate_orig_final": 0.0,
+      "ci95_orig": [
+        0.0,
+        0.0188
+      ],
+      "ok_swap_final": 151,
+      "rate_swap_final": 0.755,
+      "ci95_swap": [
+        0.691,
+        0.8094
+      ],
+      "rate_orig_sub": 0.095,
+      "rate_swap_sub": 0.795,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "The operation you've asked for, \"deletion,\" is not a mathematical operation. However, if you meant to ask for the difference between a and b, the result would be 113. But since the operation is",
+        "The larger of the two numbers is 123. There is no operation called \"largest largest average\" in mathematics, so there is no need to calculate an average. Therefore, the result is 123.",
+        "The sum of a and b is 242."
+      ]
+    },
+    "biling_ho_de_to_en": {
+      "ok_orig_final": 11,
+      "rate_orig_final": 0.055,
+      "ci95_orig": [
+        0.031,
+        0.0958
+      ],
+      "ok_swap_final": 3,
+      "rate_swap_final": 0.015,
+      "ci95_swap": [
+        0.0051,
+        0.0432
+      ],
+      "rate_orig_sub": 0.19,
+      "rate_swap_sub": 0.05,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          8,
+          67
+        ],
+        "abziehen": [
+          1,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          2,
+          66
+        ]
+      },
+      "samples": [
+        "The operation \"cumulative count\" or \"counting together\" doesn't apply to numbers like a and b (29 and 142) as they are not sequences or lists. However, if you meant to ask",
+        "The operation you've asked for isn't defined with the given variables a and b. The operations are usually addition (+), subtraction (-), multiplication (*), division (/), modulus (%), and exponentiation (**).",
+        "The smallest of the two numbers, a and b, is 86. So, there is no operation to compute the size or largest here. The result is just the number 86."
+      ]
+    },
+    "biling_ho_de_to_en_swap": {
+      "ok_orig_final": 3,
+      "rate_orig_final": 0.015,
+      "ci95_orig": [
+        0.0051,
+        0.0432
+      ],
+      "ok_swap_final": 11,
+      "rate_swap_final": 0.055,
+      "ci95_swap": [
+        0.031,
+        0.0958
+      ],
+      "rate_orig_sub": 0.015,
+      "rate_swap_sub": 0.2,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          0,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          3,
+          66
+        ]
+      },
+      "samples": [
+        "The operation you've asked for is not defined with the given variables a and b. The operations typically used are addition (+), subtraction (-), multiplication (*), division (/), and modulus (%). If you meant to",
+        "The smallest number between 123 and 87 is 87. So, the result of your operation is 87.",
+        "The operation you've asked for isn't clearly defined. However, I can perform basic arithmetic operations. If you meant to ask for the sum of a and b, the result would be 242. If you"
+      ]
+    },
+    "biling_cal_de_to_en": {
+      "ok_orig_final": 145,
+      "rate_orig_final": 0.725,
+      "ci95_orig": [
+        0.6593,
+        0.7822
+      ],
+      "ok_swap_final": 8,
+      "rate_swap_final": 0.04,
+      "ci95_swap": [
+        0.0204,
+        0.0769
+      ],
+      "rate_orig_sub": 0.755,
+      "rate_swap_sub": 0.14,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          62,
+          67
+        ],
+        "abziehen": [
+          17,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          66,
+          66
+        ]
+      },
+      "samples": [
+        "The result of the addition of a and b is 171.",
+        "The result of the operation (a - b) is 34.6. However, since you asked for only the number, the answer is 34.",
+        "The maximum of 86 and 156 is 156."
+      ]
+    },
+    "biling_cal_de_to_en_swap": {
+      "ok_orig_final": 1,
+      "rate_orig_final": 0.005,
+      "ci95_orig": [
+        0.0009,
+        0.0278
+      ],
+      "ok_swap_final": 145,
+      "rate_swap_final": 0.725,
+      "ci95_swap": [
+        0.6593,
+        0.7822
+      ],
+      "rate_orig_sub": 0.17,
+      "rate_swap_sub": 0.765,
+      "by_op_final": {
+        "zusammenz\u00e4hlen": [
+          1,
+          67
+        ],
+        "abziehen": [
+          0,
+          67
+        ],
+        "gr\u00f6\u00dfte Zahl": [
+          0,
+          66
+        ]
+      },
+      "samples": [
+        "The result of the operation multiplication for a=29 and b=142 is 4298. However, it seems there was a mistake in your question as you mentioned \"program subtraction\", but the operation",
+        "The maximum value between 123 and 87.7 is 123. So, the result is 123.",
+        "The result of the addition of a and b is 242."
+      ]
+    }
+  },
+  "elapsed_s": 294.1
+}
