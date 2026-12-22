@@ -6,7 +6,7 @@
   <img src="assets/h47_gpa_shared_space.png" width="98%" alt="Ein gemeinsamer 1536-D GPA-Raum über 5 Instruct-Modelle (H47)" />
 </p>
 
-Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H48`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+Unabhängige empirische Folgestudie (`28.11.–23.12.2026`; Falsifikationsreihe `H1`–`H49`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
 
 Vermessen über **5 offene Instruct-Modellfamilien / Skalen (`1.7B`–`14B`, `BPE ↔ SentencePiece`)** mit Stanfords exakter, gradientenfreier **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`).
 
@@ -21,6 +21,7 @@ Vermessen über **5 offene Instruct-Modellfamilien / Skalen (`1.7B`–`14B`, `BP
 | **4-Familien-Matrix, `14B` & Chaining** | **`H39`, `H40`, `H42`** | Zwei-Wege `BPE ↔ SP` (`Qwen3 → Mistral` `75,5 %`, `SmolLM2 → Qwen3` `83,5 %`), `8×`-Skala (`Qwen3-14B → 1.7B` `73,0 %`, `14B → Mistral` `68,0 %`) und transitives Chaining $A \to B \to C$ ohne Ausführung von $B$ (`96,7–122,2 %` auf **5/6** Tripeln). | **Bewährt** |
 | **Jenseits von 1-Hop-Fakten (S. 8)** | **`H43`, `H46`** | Kausaler Transfer diskreter Operatoren (`+`/`-`/`max`: `80,5–99,0 %` Swap) und **echtes 2-Hop-Reasoning** `t = OP1(x, y); result = OP2(t, z)` (`107,9–120,7 %` Retention; unabhängige Hop-1-, Hop-2- und Doppel-Swaps mit **`0,0 %`** altem Zielwert auf 4/5 Paaren). | **Bewährt** |
 | **Nicht-Englische Prompts (S. 8)** | **`H45`** | Reiner **`EN-only`-Fit (`0 %` Deutsch)** überträgt echte deutsche Nicht-Kognaten (`zusammenzählen`, `abziehen`, `größte Zahl`) direkt in englische Empfänger (`Qwen3 → Mistral`: **`75,5 %`**, Swap **`75,5 %`**, alt **`0,0 %`**). Kleine zweisprachige Held-Out-Wörterbücher verschlechtern (`3–27,5 %`). | **Bewährt** |
+| **Warum < 100 % & Multi-Hop-Kanal (S. 8)** | **`H49a`, `H49b`** | Rotationsinvariante Parallaxe (`Kruskal Stress-1 = 0,098–0,212`, `Ridge` lässt `41–45 %` nicht-linearen L2-Rest); **`55,6–75,5 %`** der `H34`-Fehler sind Eigenfehler des Empfängers (nur `5,5–14,5 %` reine Brückenfehler). Ein **linearer 10-Hop-Ring** hält (`89,5 % → 88,7 %` 1-NN), aber **echte nicht-lineare Transformer-Durchläufe (`L1..L16`)** lassen analoge Zustände in 3 Hops kollabieren (`1-NN: 82,3 % → 21,8 %`, `H34: 60 % → 17 %`), während **diskretes Einrasten** den Drift auf **`0,0 pp`** hält (`1-NN: 88,7 %`, `H34: 48,0 %`). | **Begrenzt + Fix** |
 | **Harte Grenzen & Nullbefunde** | **`H35`, `H40`, `H48`** | Ungesehene Bezeichner (`0 %` Überlappung) scheitern bei allen Methoden (`4–8 %`, `H35`); schmaler Engpass `4096 → 2048 → 3072` fällt auf `14,5 %` (`H40`); Dark-Memory scheitert bei `n_train = 88 << d = 5120` (`H48`, `0/5`, bestätigt `n > d`). | **Falsifiziert / Begrenzt** |
 
 ---
@@ -90,7 +91,22 @@ Fünf konkrete mechanische Befunde bestimmen, wann das gelingt und wo es bricht:
 
 ---
 
-## Teil 4 — Ehrliche Grenzen, Falsifikationen & DDD-Architektur
+## Teil 4 — Warum linearer Transfer unter 100 % bleibt: Parallaxe, Fehlerbudget & Kollaps im echten Transformer-Loop (`H49`)
+
+<p align="center">
+  <img src="assets/h49_parallax_budget_neural_loop.png" width="98%" alt="Nicht-lineare Parallaxe (H49a), H34-Fehlerbudget (H49a) und Transformer-Loop-Kollaps vs. diskrete Regeneration (H49b)" />
+</p>
+
+1. **Nicht-lineare Parallaxe (`H49a`, [`results/h49_parallax_regen/`](results/h49_parallax_regen/)):** Auf `349` Held-Out-Ankern (`60.726` Paar-Abstände, `Drop-PC1`) beträgt der rotationsinvariante `Kruskal Stress-1` **`0,0981–0,2120`** (`Mantel r = 0,270–0,745`, `P90` Abstands-Verzerrung `15,4–25,2 %`). Selbst unbeschränktes lineares `Ridge` senkt den relativen L2-Fehler nur von `0,558–0,653` (`Procrustes`) auf **`0,407–0,454`** — rund `65–77 %` des Restfehlers sind rein nicht-linear.
+2. **Ehrliches `H34`-Fehlerbudget (`H49a`, `N = 200`):** **`55,6–75,5 %`** aller verbleibenden Fehler bei `GPA + Drop-PC1` macht das Empfängermodell bereits nativ auf reinem Klartext (`Qwen3-1.7B` nativ `67,0 %`, `Mistral-7B` nativ `55,0 %`). Nur **`5,5–14,5 %`** aller Aufgaben (`11–29/200`) sind reine Brückenfehler; gleichzeitig rettet die Brücke `+26` bis `+54` native Fehler je Paar.
+3. **Linearer 10-Hop-Ring vs. echter Transformer-Loop (`H49b`):**
+   - Im vollen `1536-D`-Raum sind `77,7–87,4 %` der quadrierten Span-Abweichung orthogonales Kontext-Rauschen (`0,0 %` in der naiven `< Δ/2`-Kugel, aber **`90,3–96,2 %`** `1-NN`); im `8-D`-Konzept-Subraum springt der Anteil in `< Δ/2` auf **`39,8–68,0 %`** bei identischer `1-NN`-Trefferquote.
+   - Ein **linearer 10-Hop-Ring** (`Mistral → Phi-3.5 → Qwen3 → SmolLM2 → 14B → ...`) bleibt trotz Ring-Holonomie (`0,8718`) stabil (`1-NN: 89,5 % → 88,7 %`, `H34: 86,0 % → 73,0 %`).
+   - Sobald der Zustand aber durch **echte nicht-lineare Transformer-Schichten (`L1..L16`)** läuft, **kollabiert der analoge Kanal in 3 Hops** (`1-NN: 82,3 % → 55,2 % → 21,8 %`; `H34: 60,0 % → 19,0 % → 17,0 %`), während **diskretes Einrasten** im GPA-Raum den Drift bei **`0,0 pp`** hält (`1-NN: 86,8 % → 88,7 % → 88,7 %`; `H34: 48,0 %` konstant). *(Ehrlicher Trade-off: Bei `k = 1` kostet die 1-Token-Prototyp-Kompression Auflösung gegenüber dem vollen Analog-Span; ab `k ≥ 2` verhindert nur Regeneration den Kollaps. Formale Lean-4.36.0-Beweisnotiz im Anhang der englischen [README.md](README.md).)*
+
+---
+
+## Teil 5 — Ehrliche Grenzen, Falsifikationen & DDD-Architektur
 
 1. **Zero-Shot-Grenze (`H35` / `H36b` / `H38b`):** Auf 9 ungesehenen Bezeichnern (`0 %` Überlappung) fallen **alle** Methoden auf **`4,0–8,0 %`**.
 2. **Breiten-Engpass (`H40`):** `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` fällt auf **`14,5 %`**.
@@ -99,9 +115,9 @@ Fünf konkrete mechanische Befunde bestimmen, wann das gelingt und wo es bricht:
 
 ---
 
-## Teil 5 — Reproduktion & Lizenz
+## Teil 6 — Reproduktion & Lizenz
 
-Hardware: **NVIDIA DGX Spark (GB10, 128 GB Unified Memory)** (`bfloat16` Gewichte, `float64` SVD/Procrustes, Greedy-Decoding, `seed = 42`, `rng = 123`). Alle vollständigen CLI-Aufrufe und der komplette Hypothesen-Index (`H16`–`H48`) stehen in der englischen [README.md](README.md) und den Roh-JSONs unter [`results/`](results/).
+Hardware: **NVIDIA DGX Spark (GB10, 128 GB Unified Memory)** (`bfloat16` Gewichte, `float64` SVD/Procrustes, Greedy-Decoding, `seed = 42`, `rng = 123`). Alle vollständigen CLI-Aufrufe, die Lean-4-Beweisnotiz und der komplette Hypothesen-Index (`H16`–`H49`) stehen in der englischen [README.md](README.md) und den Roh-JSONs unter [`results/`](results/).
 
 Aufbauend auf: Vivien Cheng, Jerry Liu, Stuart H. Sul, Yasa Baig, Morris Yau, Christopher Ré (2026), *Plato's Key: The Shared Geometry of Language Models* (`https://github.com/HazyResearch/platos-key`).  
 Autor: Asvet Jasari (Technische Fakultät, CAU Kiel — unabhängige empirische Studie). Veröffentlicht unter der [MIT-Lizenz](LICENSE).

@@ -6,7 +6,7 @@
   <img src="assets/h47_gpa_shared_space.png" width="98%" alt="One Shared 1536-D GPA Space Across 5 Instruct Models (H47)" />
 </p>
 
-Independent empirical follow-up (`Nov 28 – Dec 22, 2026`; falsification series `H1`–`H48`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+Independent empirical follow-up (`Nov 28 – Dec 23, 2026`; falsification series `H1`–`H49`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
 
 Tested across **5 open-weight instruct families / scales (`1.7B`–`14B`, `BPE ↔ SentencePiece`)** using Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) under strict causal counterfactual controls (`N = 200`, `seed = 42`).
 
@@ -21,6 +21,7 @@ Tested across **5 open-weight instruct families / scales (`1.7B`–`14B`, `BPE �
 | **4-Family Matrix, `14B` Scale & Chaining** | **`H39`, `H40`, `H42`** | Bidirectional `BPE ↔ SP` (`Qwen3 → Mistral` `75.5 %`, `SmolLM2 → Qwen3` `83.5 %`), `8×` scale (`Qwen3-14B → 1.7B` `73.0 %`, `14B → Mistral` `68.0 %`), and transitive chaining $A \to B \to C$ without running $B$ (`96.7–122.2 %` on **5/6** triples). | **Corroborated** |
 | **Beyond 1-Hop Recall (p. 8)** | **`H43`, `H46`** | Causal transfer of discrete operators (`+`/`-`/`max`: `80.5–99.0 %` swap) and **true 2-hop composition** `t = OP1(x, y); result = OP2(t, z)` (`107.9–120.7 %` within-recipient retention; independent Hop-1, Hop-2, and Dual-Hop swaps with **`0.0 %`** old-answer leakage on 4/5 pairs). | **Corroborated** |
 | **Non-English Prompts (p. 8)** | **`H45`** | Pure **`EN-only` fit (`0 %` German anchors)** transfers strictly non-cognate German operators (`zusammenzählen`, `abziehen`, `größte Zahl`) into English recipients (`Qwen3 → Mistral`: **`75.5 %`**, Swap **`75.5 %`**, old **`0.0 %`**). Small held-out bilingual dictionaries degrade (`3–27.5 %`). | **Corroborated** |
+| **Why < 100 % & Multi-Hop Latent Channel (p. 8)** | **`H49a`, `H49b`** | Rotation-invariant parallax (`Kruskal Stress-1 = 0.098–0.212`, `Ridge` still leaves `41–45 %` nonlinear L2 error); **`55.6–75.5 %`** of remaining `H34` errors are native receiver failures (only `5.5–14.5 %` pure bridge loss). While a **10-hop linear matrix ring** survives (`89.5 % → 88.7 %` 1-NN, `86 % → 73 %` H34), passing through **real nonlinear transformer layers (`L1..L16`)** collapses analog states in 3 hops (`1-NN: 82.3 % → 21.8 %`, `H34: 60 % → 17 %`), whereas **discrete regeneration** in the GPA hub locks drift at **`0.0 pp`** (`1-NN: 88.7 %`, `H34: 48.0 %`). | **Bounded + Fix** |
 | **Hard Boundaries & Null Results** | **`H35`, `H40`, `H48`** | Zero-shot unseen identifiers (`0 %` overlap) fail across all methods (`4–8 %`, `H35`); narrow bottleneck `4096 → 2048 → 3072` drops to `14.5 %` (`H40`); dark-memory recovery fails when `n_train = 88 << d = 5120` (`H48`, `0/5`, confirming `n > d` requirement). | **Falsified / Bounded** |
 
 ---
@@ -167,7 +168,32 @@ Donor $A$ reads a full German prompt containing **strictly non-cognate German op
 
 ---
 
-## Part 4 — Hard Boundaries, Falsifications & Engineering Takeaway
+## Part 4 — Why Linear Transfer Stops Short of 100 %: Nonlinear Parallax, Receiver Error Budget & Real Transformer-Loop Collapse (`H49`)
+
+<p align="center">
+  <img src="assets/h49_parallax_budget_neural_loop.png" width="98%" alt="Nonlinear Parallax (H49a), H34 Receiver Error Budget (H49a), and Real Nonlinear Transformer Loop Collapse vs. Discrete Regeneration (H49b)" />
+</p>
+
+To answer why `PlatosKey + Drop-PC1` plateaus around `63–84 %` instead of `100 %`—and whether continuous latent states can sustain multi-agent loops (*Plato's Key*, Sec. 5, p. 8)—`H49a` and `H49b` ([`results/h49_parallax_regen/`](results/h49_parallax_regen/)) measure three hard quantities strictly on held-out anchors (`3,139` train / `349` val) and `N = 200` `H34` tasks:
+
+1. **Irreducible Nonlinear Parallax (`H49a`):** Comparing rotation-invariant pairwise Euclidean distances across all 5 models (`60,726` held-out anchor pairs after `Drop-PC1`) yields **`Kruskal Stress-1 = 0.0981–0.2120`** (`Mantel r = 0.270–0.745`, `P90` distance distortion `15.4–25.2 %`; `Phi-3.5` diverges most strongly at `0.180–0.212`). Even unconstrained linear `Ridge` reduces relative L2 error only from `0.558–0.653` (`Procrustes`) to **`0.407–0.454`**—leaving **`65–77 %`** of the residual as genuinely nonlinear geometric distortion.
+2. **Receiver Error Budget (`H49a`, `N = 200`):** Comparing frozen recipients on clean native text (`Qwen3-1.7B` `134/200 = 67.0 %`, `Mistral-7B` `110/200 = 55.0 %`) against `GPA + Drop-PC1` (`147–164/200` and `126–144/200`) shows that **`55.6–75.5 %`** of all remaining analog failures already fail natively in the recipient on plain text. Pure bridge-only failures account for only **`5.5–14.5 %`** of tasks (`11–29/200`), while the bridge rescues **`+26` to `+54`** native receiver failures per pair.
+3. **Linear 10-Hop Matrix Ring vs. Real Nonlinear Transformer Loop (`H49b`):**
+   - **8-D Concept Subspace vs. Orthogonal Context Noise:** In the full `1536-D` GPA space, `0.0 %` of `600` real in-context task spans fall inside the naive `< Δ/2 = 0.2538` separation ball (mean error `0.556–0.705`), yet `1-NN` concept accuracy is **`90.3–96.2 %`**. Projecting onto the `8-D` span of the 9 concept prototypes reveals why: **`77.7–87.4 %`** of squared error is orthogonal context noise in the remaining `1,528` dimensions; in `8-D`, error drops to `0.202–0.339`, `< Δ/2` ball coverage jumps from `0.0 %` to **`39.8–68.0 %`**, and `1-NN` accuracy is identically preserved (`90.3 % == 90.3 %`, ..., `96.2 % == 96.2 %`).
+   - **Linear 10-Hop Ring (`Mistral → Phi-3.5 → Qwen3 → SmolLM2 → Qwen3-14B → ...`):** Despite measurable 5-model ring holonomy (`||Q_loop - I||_F / sqrt(d) = 0.8718`, `val_cCos = 0.9294`), purely linear orthogonal matrix composition remains stable across 10 hops (`1-NN: 89.5 % → 88.7 %`, `Qwen3 H34: 86.0 % → 73.0 %`)—consistent with Stanford's 11-hop linear chaining.
+   - **Real Nonlinear Transformer Loop (`L1..L16` at every hop):** Passing the latent state through **actual nonlinear transformer layers** collapses the analog channel in just **3 hops**, whereas discrete nearest-prototype regeneration in $G$ holds drift at **`0.0 pp`**:
+
+| Real Nonlinear Transformer Hops (`Mistral L16` → `k× Qwen3 L1..L16`) | Analog `1-NN` *(no snap)* | **Regenerated `1-NN`** *(discrete snap)* | Analog `Qwen3 H34` *(no snap)* | **Regenerated `Qwen3 H34`** *(discrete snap)* |
+| :--- | :---: | :---: | :---: | :---: |
+| **`k = 1`** *(1× through `L1..L16`)* | `82.3 %` | **`86.8 %`** | `60.0 %` (`120/200`) | `48.0 %` (`96/200`) |
+| **`k = 2`** *(2× through `L1..L16`)* | `55.2 %` *(`-27.1 pp`)* | **`88.7 %`** | `19.0 %` (`38/200`) *(`-41.0 pp`)* | **`48.0 %`** (`96/200`, `0.0 pp` drift) |
+| **`k = 3`** *(3× through `L1..L16`)* | **`21.8 %`** *(`-60.5 pp`, near `11.1 %` chance)* | **`88.7 %`** *(`0.0 pp` drift)* | **`17.0 %`** (`34/200`) | **`48.0 %`** (`96/200`, **`0.0 pp` drift**) |
+
+*(Honest trade-off: At `k = 1`, collapsing a multi-token variable span onto a single mean prototype costs resolution (`48.0 %` vs. `60.0 %` in the neural loop; `40.5 %` vs. `86.0 %` in the ring, while deterministic execution on snapped IDs stays flat at `70.5 %`). From **`k ≥ 2`** real nonlinear hops onward, continuous states collapse while discrete regeneration eliminates cumulative drift.)*
+
+---
+
+## Part 5 — Hard Boundaries, Falsifications & Engineering Takeaway
 
 1. **Method-Invariant Zero-Shot Identifier Boundary (`H35` / `H36b` / `H38b`):** On 9 completely unseen domain identifiers (`0 %` word and subword overlap with the `3,488` calibration anchors), **every** method (Centered Ridge, raw `PlatosKey`, `PlatosKey + Drop-PC1`) drops to **`4.0–8.0 %`** ([`results/h35/`](results/h35/), [`results/h36_platos_key/`](results/h36_platos_key/), [`results/h38_pc1_deflation/`](results/h38_pc1_deflation/)).
 2. **Narrow-Width Bottleneck (`H40`):** Compressing `4096-D → 2048-D → 3072-D` (`Mistral → Qwen3 → Phi-3.5`) drops to **`14.5 %`** (`37.2 %` of direct).
@@ -176,7 +202,7 @@ Donor $A$ reads a full German prompt containing **strictly non-cognate German op
 
 ---
 
-## Part 5 — Reproduction
+## Part 6 — Reproduction
 
 **Tested Environment**
 - **Hardware:** Single **NVIDIA DGX Spark (GB10, 128 GB unified memory, `aarch64`)** (`~15–18 GB` peak for `1.7B/7B`; `~28 GB` for `Qwen3-14B` in `bfloat16`; `~1.5–4 min` per `N = 200` run at `--batch-size 50`).
@@ -220,12 +246,20 @@ python3 platos_key_downstream_bench.py \
   --h32-semantic-fit --fit-method platos_key_drop_pc1 --drop-pc-k 1 \
   --n-tasks 200 --seed 42 --only-l4 --h34-null-control \
   --json-out out_h42_14b_to_mistral_drop1.json
+# H49a & H49b: Nonlinear parallax, H34 receiver error budget, 10-hop ring & 3-hop neural loop
+python3 platos_key_downstream_bench.py \
+  --device cuda --batch-size 32 --h49a-parallax --n-tasks 200 --seed 42 \
+  --h49-cache-dir ./h49_cache --json-out out_h49a_parallax.json
+
+python3 platos_key_downstream_bench.py \
+  --device cuda --batch-size 32 --h49b-regen --n-tasks 200 --seed 42 \
+  --h49-cache-dir ./h49_cache --json-out out_h49b_regen.json
 ```
 
 ---
 
 <details>
-<summary><strong>Detailed Appendix: Baseline Tables (H31b–H38), Hypothesis-ID Index (H16–H48) & Earlier Layer-0 Series</strong></summary>
+<summary><strong>Detailed Appendix: Baseline Tables (H31b–H38), Lean 4 Regeneration Proof (H49), Hypothesis-ID Index (H16–H49) & Earlier Layer-0 Series</strong></summary>
 
 <br>
 
@@ -245,7 +279,7 @@ python3 platos_key_downstream_bench.py \
 | **`Phi-3.5-mini → Qwen3-1.7B`** | `PlatosKey` ($s_{\text{rms}}$) raw (`H36`) | `0.1988` | `4/200` (`2.0 %`) | `8.5 %` | `5.0 %` | `11/200` (`5.5 %`) | `3.0 %` |
 | **`Phi-3.5-mini → Qwen3-1.7B`** | **`PlatosKey` + `Drop-PC1`** (`H38`) | `0.7718` | **`125/200` (`62.5 %`)** | **`1.0 %`** | **`67.0 %`** | `8/200` (`4.0 %`) | `6.0 %` |
 
-### Complete Hypothesis-ID Index (`H16`–`H48`)
+### Complete Hypothesis-ID Index (`H16`–`H49`)
 
 | ID | Tested Hypothesis | Popper Verdict |
 | :--- | :--- | :--- |
@@ -256,6 +290,15 @@ python3 platos_key_downstream_bench.py \
 | **`H41`–`H44`** | 8-model layer scan & Top-$k$ sweep (`H41`), `Qwen3-14B` `8×` scale (`H42`), causal operators (`H43`), `pos0` attention-sink double dissociation (`H44`). | Pretraining `1–3`-neuron `pos 0` sink across all 4 families + `14B`; `pos0` ablation kills model (`98 % → 0 %`), `pos>0` lossless (`97–98 %`); `14B` transfers `73 %`/`68 %`; ops `80.5–99 %`. |
 | **`H45`–`H46`** | Cross-lingual `DE → EN` non-cognates (`0 %` DE fit, `H45`) & true 2-hop composition `OP2(OP1(x,y),z)` (`H46`). | `EN-only` reaches `75.5 %` (`Qwen3 → Mistral`); 2-hop retains `107.9–120.7 %` with independent Hop-1/Hop-2/Dual swaps (`0.0 %` old answer). |
 | **`H47`–`H48`** | One shared `1536-D` GPA hub across 5 instruct models (`H47`) & small `180`-fact dark-memory probe (`H48`). | `GPA + Drop-PC1` beats pairwise on 5/7 cross-model pairs (`75–79.5 %`, Swap `84 %`), raw GPA poisons clean `Mistral` (`-18 pp`); `H48` null result confirms `n > d` requirement + `"Fact: "` prefix cleans `14B` (`99.89 % → 13.34 %`). |
+| **`H49a`–`H49b`** | Nonlinear parallax (`Stress-1`, `Procrustes` vs. `Ridge`), `H34` native-vs.-bridge error budget, `8-D` subspace decomposition, 10-hop linear ring & 3-hop real nonlinear transformer loop. | `Stress-1 = 0.098–0.212` (`41–45 %` nonlinear L2 floor); `55.6–75.5 %` of `H34` errors are native receiver failures; `77.7–87.4 %` of `1536-D` span error is orthogonal context noise; real transformer loops collapse analog states in 3 hops (`82.3 % → 21.8 %` 1-NN, `60 % → 17 %` H34), while discrete snap holds `0.0 pp` drift (`88.7 %` 1-NN, `48.0 %` H34). |
+
+### Machine-Checked Formal Proof Note (Lean 4.36.0, `Exit-Code 0`, `0 sorry`)
+
+Four compact metric-space lemmas backing `H49a`/`H49b` were verified with Lean 4.36.0 (`0` unproved goals, no external axioms):
+- `parallax_obstruction`: non-zero pairwise distance distortion ($s \cdot d_A(a_1, a_2) \neq d_B(b_1, b_2)$) rules out any exact similarity map.
+- `snap_exact_recovery`: if codebook separation is $\Delta$ and $2 \cdot d(\hat{g}, c^*) < \Delta$, then $c^*$ is the strict unique nearest neighbor.
+- `pythagoras_subspace_invariance`: identical orthogonal context noise $n_\perp$ cancels in squared-distance 1-NN comparisons (explaining `H49a`/`H49b`).
+- `multihop_zero_drift`: by induction on $k$, discrete regeneration after each bounded-noise hop guarantees zero cumulative drift for arbitrary hop depth $k$.
 
 <p align="center">
   <img src="assets/h16_h20_layer0_overview.png" width="98%" alt="Earlier Layer-0 4x4 Cross-Family Transfer Series (H16-H20)" />
