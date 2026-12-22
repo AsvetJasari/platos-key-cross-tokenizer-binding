@@ -1,0 +1,79 @@
+{
+  "experiment": "H48_Dark_Memory",
+  "src": "mistralai/Mistral-7B-Instruct-v0.3",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "L_src": 16,
+  "L_tgt": 8,
+  "src_top1_var": 0.152222,
+  "train_cCos_raw": 0.9577,
+  "train_cCos_drop_pc1": 0.891,
+  "results": {
+    "counts": {
+      "test": 80,
+      "both_ok": 70,
+      "misses_donor_ok": 10,
+      "dark_memories": 5,
+      "other_failures": 5
+    },
+    "conditions": {
+      "drop_pc1": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 5,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 5,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 10,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 26,
+        "both_ok_n": 70,
+        "both_ok_rate": 0.3714
+      },
+      "raw_platos_key": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 5,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 5,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 10,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 29,
+        "both_ok_n": 70,
+        "both_ok_rate": 0.4143
+      },
+      "neg_wrong_entity": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 5,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 5,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 10,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 24,
+        "both_ok_n": 70,
+        "both_ok_rate": 0.3429
+      },
+      "neg_rand_rot": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 5,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 5,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 10,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 22,
+        "both_ok_n": 70,
+        "both_ok_rate": 0.3143
+      }
+    },
+    "recovered_examples": []
+  },
+  "elapsed_s": 536.8
+}

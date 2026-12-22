@@ -1,0 +1,79 @@
+{
+  "experiment": "H48_Dark_Memory",
+  "src": "Qwen/Qwen3-14B",
+  "tgt": "mistralai/Mistral-7B-Instruct-v0.3",
+  "L_src": 20,
+  "L_tgt": 8,
+  "src_top1_var": 0.136099,
+  "train_cCos_raw": 0.9734,
+  "train_cCos_drop_pc1": 0.9305,
+  "results": {
+    "counts": {
+      "test": 80,
+      "both_ok": 80,
+      "misses_donor_ok": 0,
+      "dark_memories": 0,
+      "other_failures": 0
+    },
+    "conditions": {
+      "drop_pc1": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 0,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 0,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 0,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 60,
+        "both_ok_n": 80,
+        "both_ok_rate": 0.75
+      },
+      "raw_platos_key": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 0,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 0,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 0,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 59,
+        "both_ok_n": 80,
+        "both_ok_rate": 0.7375
+      },
+      "neg_wrong_entity": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 0,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 0,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 0,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 43,
+        "both_ok_n": 80,
+        "both_ok_rate": 0.5375
+      },
+      "neg_rand_rot": {
+        "dark_mem_ok": 0,
+        "dark_mem_n": 0,
+        "dark_mem_rate": 0.0,
+        "other_fail_ok": 0,
+        "other_fail_n": 0,
+        "other_fail_rate": 0.0,
+        "all_miss_ok": 0,
+        "all_miss_n": 0,
+        "all_miss_rate": 0.0,
+        "both_ok_preserved": 52,
+        "both_ok_n": 80,
+        "both_ok_rate": 0.65
+      }
+    },
+    "recovered_examples": []
+  },
+  "elapsed_s": 1193.9
+}

@@ -1124,6 +1124,8 @@ def main() -> None:
     parser.add_argument("--h44-pc1-anatomy", action="store_true", help="H44: Token/position/coordinate anatomy of PC1 + causal internal ablation at L_onset and L16")
     parser.add_argument("--h45-cross-lingual", action="store_true", help="H45: Cross-lingual DE->EN causal operator transfer (EN-only zero-cross vs bilingual heldout vs bilingual calibrated)")
     parser.add_argument("--h46-multihop", action="store_true", help="H46: Causal 2-hop compositional reasoning OP2(OP1(x, y), z) with independent Hop-1, Hop-2, and Both-Hop swaps")
+    parser.add_argument("--h47-gpa-shared-space", action="store_true", help="H47: One shared 1536-D GPA Platonic space across all 5 instruct models (raw vs. Drop-PC1) on H34 3-var binding")
+    parser.add_argument("--h48-dark-memory", action="store_true", help="H48: Factual dark-memory recovery (Stanford Sec. 4.3 / Fig. 6) on instruct LLMs with Drop-PC1 vs. raw & negative controls")
     parser.add_argument("--onset-layer", type=int, default=3, help="H44: Onset layer of PC1 singularity (e.g. 2 Mistral, 3 Qwen3/Phi-3.5, 8 SmolLM2)")
     parser.add_argument("--probe-layer", type=int, default=16, help="H44: Mid-network probe layer (default: 16)")
     parser.add_argument("--plot-out", type=str, default="", help="Optional PNG path for layer-sweep plot")
@@ -2088,6 +2090,617 @@ def main() -> None:
             "n_tasks": len(tasks), "seed": args.seed,
             "results": res_h46, "elapsed_s": round(time.perf_counter() - t0, 1),
         }
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h47_gpa_shared_space:
+        # H47: One Shared 1536-D Space for All 5 Instruct Models via Generalized Procrustes Analysis (Stanford Sec. 4.2 / App. A)
+        # Compares GPA(raw) vs. GPA(Drop-PC1) on H34 3-variable binding (N=200, seed=42) across 9 directed pairs using ONLY O(N) maps!
+        d_shared = 1536
+        models_spec = [
+            ("mistral", "mistralai/Mistral-7B-Instruct-v0.3", 16),
+            ("phi35", "microsoft/Phi-3.5-mini-instruct", 16),
+            ("qwen3", "Qwen/Qwen3-1.7B", 16),
+            ("smollm2", "HuggingFaceTB/SmolLM2-1.7B-Instruct", 16),
+            ("qwen3_14b", "Qwen/Qwen3-14B", 20),
+        ]
+        valid_tasks, _ = build_h20_level4_suite(h31_mode="three_var_select", n_tasks=args.n_tasks, seed=args.seed, unseen_vars=False)
+        rng = np.random.default_rng(123)
+        anchor_prompts: List[str] = []
+        terms = [
+            "sampling_rate_hz", "config_slot", "power_limit_w", "chest_cm", "sleeve_cm",
+            "fabric_gsm", "quorum_seats", "veto_days", "fiscal_cap_eur",
+            "frequency", "pressure", "buffer", "signal", "filter", "gain",
+            "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+            "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+        ]
+        prefixes = ["", "; ", "field ", "variable ", "param: ", "x=10; ", "a=42; ", "spec "]
+        base_words = [
+            "frequency", "pressure", "buffer", "signal", "filter", "gain",
+            "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+            "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+            "rate", "slot", "chest", "sleeve", "fabric", "quorum", "veto", "fiscal", "cap",
+            "hz", "cm", "gsm", "days", "seats", "eur", "w",
+        ]
+        id_targets: List[str] = []
+        for t_name in terms:
+            parts = t_name.split("_")
+            for p_i in range(1, len(parts) + 1):
+                id_targets.append("_".join(parts[:p_i]))
+        id_targets = list(dict.fromkeys(id_targets))
+        for _ in range(1400):
+            anchor_prompts.append(f"{prefixes[int(rng.integers(0, len(prefixes)))]}{id_targets[int(rng.integers(0, len(id_targets)))]}")
+        for _ in range(1800):
+            anchor_prompts.append(f"{prefixes[int(rng.integers(0, len(prefixes)))]}{base_words[int(rng.integers(0, len(base_words)))]}_{base_words[int(rng.integers(0, len(base_words)))]}")
+        for w in list(export_taxonomy_anchors())[:300]:
+            anchor_prompts.extend([f"{w}", f"concept: {w}", f"; {w}"])
+
+        print(f"[H47-GPA] Building ONE {d_shared}-D Shared Space across 5 Instruct Models ({len(anchor_prompts)} anchors, N={len(valid_tasks)})", flush=True)
+
+        def _extract_last_mat(mdl, tok, prompts: List[str], layer_idx: int) -> np.ndarray:
+            old_ps = tok.padding_side
+            tok.padding_side = "right"
+            chunks = []
+            with torch.no_grad():
+                for st in range(0, len(prompts), 64):
+                    enc = tok(prompts[st : st + 64], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(dev), enc["attention_mask"].to(dev)
+                    out = mdl(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    ar = torch.arange(inp.shape[0], device=dev)
+                    chunks.append(out.hidden_states[layer_idx][ar, lidx, :].detach().cpu().float().numpy())
+            tok.padding_side = old_ps
+            return np.concatenate(chunks, axis=0)
+
+        def _extract_h34_donor_spans(mdl, tok, layer_idx: int) -> List[List[np.ndarray]]:
+            all_task_spans: List[List[np.ndarray]] = []
+            with torch.no_grad():
+                for t in valid_tasks:
+                    ctx_s = t["ctx_l4"]
+                    enc_f = tok(ctx_s, return_tensors="pt", return_offsets_mapping=True, add_special_tokens=False)
+                    offs = enc_f["offset_mapping"][0].tolist()
+                    out = mdl(input_ids=enc_f["input_ids"].to(dev), output_hidden_states=True, use_cache=False)
+                    hs = out.hidden_states[layer_idx][0].detach().cpu().float().numpy()
+                    # Extract semantic variable-name spans via regex (same exact Channel-B split as H34/H39)
+                    segs = [m for m in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", ctx_s)]
+                    sp_list = []
+                    for m in segs:
+                        s0, s1 = m.start(), m.end()
+                        tidxs = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s0) < min(a1, s1)]
+                        if tidxs:
+                            sp_list.append(hs[tidxs])
+                    all_task_spans.append(sp_list)
+            return all_task_spans
+
+        donor_X: Dict[str, np.ndarray] = {}
+        donor_mu: Dict[str, np.ndarray] = {}
+        donor_top1: Dict[str, float] = {}
+        donor_spans: Dict[str, List[List[np.ndarray]]] = {}
+        recip_Y1: Dict[str, np.ndarray] = {}
+        recip_Y0: Dict[str, np.ndarray] = {}
+
+        for short_name, hf_id, L_src in models_spec:
+            print(f"  [H47-EXT] Extracting {short_name} ({hf_id}, L{L_src})...", flush=True)
+            tok_m = AutoTokenizer.from_pretrained(hf_id)
+            if tok_m.pad_token_id is None:
+                tok_m.pad_token_id = tok_m.eos_token_id
+            m_m = AutoModelForCausalLM.from_pretrained(hf_id, dtype=torch.bfloat16).to(dev)
+            m_m.eval()
+            Xm = _extract_last_mat(m_m, tok_m, anchor_prompts, L_src)
+            donor_mu[short_name] = Xm.mean(axis=0, keepdims=True)
+            Xc_m = (Xm - donor_mu[short_name]).astype(np.float64)
+            sv_m = np.linalg.svd(Xc_m, compute_uv=False)
+            t1_m = float((sv_m[0] ** 2) / max(float(np.sum(sv_m ** 2)), 1e-300))
+            donor_X[short_name] = Xc_m
+            donor_top1[short_name] = t1_m
+            donor_spans[short_name] = _extract_h34_donor_spans(m_m, tok_m, L_src)
+            if short_name in ("qwen3", "mistral"):
+                recip_Y1[short_name] = _extract_last_mat(m_m, tok_m, anchor_prompts, 1)
+                recip_Y0[short_name] = _extract_last_mat(m_m, tok_m, anchor_prompts, 0)
+            print(f"    -> {short_name}: shape={Xm.shape}, top1_var={t1_m*100:.2f}%, spans_t0={len(donor_spans[short_name][0])}", flush=True)
+            del m_m
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+        def _fit_gpa_space(drop_pc1_flag: bool) -> Tuple[Dict[str, np.ndarray], np.ndarray, Dict[str, float]]:
+            # Exact Stanford App. A GPA: optional Drop-PC1 (when top1_var > 0.5), top-1536 PCs, RMS norm, iterative Procrustes to consensus G
+            Z_norm: Dict[str, np.ndarray] = {}
+            P_pre: Dict[str, np.ndarray] = {}
+            for short_name, _, _ in models_spec:
+                Xc = donor_X[short_name]
+                if drop_pc1_flag and donor_top1[short_name] > 0.50:
+                    _, _, vt1 = np.linalg.svd(Xc, full_matrices=False)
+                    v1 = vt1[0:1, :]
+                    D_proj = np.eye(Xc.shape[1], dtype=np.float64) - (v1.T @ v1)
+                    X_work = Xc @ D_proj
+                else:
+                    D_proj = np.eye(Xc.shape[1], dtype=np.float64)
+                    X_work = Xc
+                # Project onto top d_shared PCs of X_work
+                _, _, vt = np.linalg.svd(X_work, full_matrices=False)
+                V_k = vt[:d_shared, :].T  # (d_m, d_shared)
+                Z = X_work @ V_k  # (N, d_shared)
+                rms = float(np.linalg.norm(Z, ord="fro")) + 1e-12
+                Z_norm[short_name] = Z / rms
+                P_pre[short_name] = (D_proj @ V_k) / rms  # maps centered x_c -> Z_norm
+
+            # Iterative Generalized Procrustes Analysis (15 iterations)
+            G = Z_norm["mistral"].copy()
+            G /= (np.linalg.norm(G, ord="fro") + 1e-12)
+            R_map: Dict[str, np.ndarray] = {}
+            for it in range(15):
+                aligned_sum = np.zeros_like(G)
+                for short_name, _, _ in models_spec:
+                    M_mat = Z_norm[short_name].T @ G
+                    u, _, vt = np.linalg.svd(M_mat, full_matrices=False)
+                    R = u @ vt
+                    R_map[short_name] = R
+                    aligned_sum += Z_norm[short_name] @ R
+                G = aligned_sum / len(models_spec)
+                G /= (np.linalg.norm(G, ord="fro") + 1e-12)
+
+            encoders: Dict[str, np.ndarray] = {}
+            cos_to_G: Dict[str, float] = {}
+            for short_name, _, _ in models_spec:
+                encoders[short_name] = P_pre[short_name] @ R_map[short_name]  # (d_m, d_shared)
+                Z_al = Z_norm[short_name] @ R_map[short_name]
+                c = float(np.mean(np.sum(Z_al * G, axis=1) / ((np.linalg.norm(Z_al, axis=1) * np.linalg.norm(G, axis=1)) + 1e-8)))
+                cos_to_G[short_name] = round(c, 4)
+            print(f"  [H47-GPA fit drop_pc1={drop_pc1_flag}] mean cos to shared consensus G: {cos_to_G}", flush=True)
+            return encoders, G, cos_to_G
+
+        enc_drop, G_drop, cos_G_drop = _fit_gpa_space(True)
+        enc_raw, G_raw, cos_G_raw = _fit_gpa_space(False)
+
+        # Evaluate 9 directed pairs routed through the ONE shared GPA space (no pairwise A->B fit!)
+        eval_schedule = [
+            ("qwen3", "Qwen/Qwen3-1.7B", ["mistral", "phi35", "smollm2", "qwen3_14b", "qwen3"]),
+            ("mistral", "mistralai/Mistral-7B-Instruct-v0.3", ["qwen3", "phi35", "qwen3_14b", "mistral"]),
+        ]
+        gpa_results: Dict[str, object] = {"gpa_drop_pc1": {"cos_to_G": cos_G_drop, "pairs": {}}, "gpa_raw": {"cos_to_G": cos_G_raw, "pairs": {}}}
+
+        for r_name, r_hf, donor_list in eval_schedule:
+            print(f"  [H47-EVAL] Loading recipient {r_name} ({r_hf})...", flush=True)
+            tok_r = AutoTokenizer.from_pretrained(r_hf)
+            if tok_r.pad_token_id is None:
+                tok_r.pad_token_id = tok_r.eos_token_id
+            m_r = AutoModelForCausalLM.from_pretrained(r_hf, dtype=torch.bfloat16).to(dev)
+            m_r.eval()
+            Y1 = recip_Y1[r_name]
+            Y0 = recip_Y0[r_name]
+            mu_y1 = Y1.mean(axis=0, keepdims=True)
+            mu_y0 = Y0.mean(axis=0, keepdims=True)
+            Y1c, Y0c = (Y1 - mu_y1).astype(np.float64), (Y0 - mu_y0).astype(np.float64)
+
+            pre_chat, suf_chat = _chat_wrap_affixes(tok_r)
+            E_r = m_r.get_input_embeddings()
+            pre_chat_e = E_r(tok_r(pre_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if pre_chat else torch.empty((1, 0, m_r.config.hidden_size), dtype=torch.bfloat16, device=dev)
+            suf_chat_e = E_r(tok_r(suf_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if suf_chat else torch.empty((1, 0, m_r.config.hidden_size), dtype=torch.bfloat16, device=dev)
+            pad_id = tok_r.pad_token_id if tok_r.pad_token_id is not None else tok_r.eos_token_id
+            pad_tok_emb = E_r(torch.tensor([[pad_id]], device=dev))[0]
+
+            for mode_name, enc_dict, G_mat in [("gpa_drop_pc1", enc_drop, G_drop), ("gpa_raw", enc_raw, G_raw)]:
+                # ONE single decoder Q_r from shared consensus G -> recipient L1 (and L0)
+                ids_a = list(range(len(G_mat)))
+                Q_y1, _ = fit_bridge(G_mat, Y1c, ids_a, ids_a, "platos_key")
+                Q_y0, _ = fit_bridge(G_mat, Y0c, ids_a, ids_a, "platos_key")
+
+                for d_name in donor_list:
+                    pair_key = f"{d_name}_to_{r_name}"
+                    W_h = enc_dict[d_name] @ Q_y1  # A -> Shared Space G -> Recipient L1
+                    W_0 = enc_dict[d_name] @ Q_y0  # A -> Shared Space G -> Recipient L0
+                    # Held-out val_cCos on 10% split
+                    p_rng = np.random.default_rng(123)
+                    va_i = p_rng.permutation(len(G_mat))[int(0.9 * len(G_mat)):].tolist()
+                    pred_v = donor_X[d_name][va_i] @ W_h
+                    val_ccos = float(np.mean(np.sum(pred_v * Y1c[va_i], axis=1) / ((np.linalg.norm(pred_v, axis=1) * np.linalg.norm(Y1c[va_i], axis=1)) + 1e-8)))
+
+                    def _eval_h34_gpa(is_null: bool) -> Tuple[int, int]:
+                        items = []
+                        for ti, t in enumerate(valid_tasks):
+                            ctx_s = t["ctx_l4"]
+                            q_s = "\n" + t["q_l4"]
+                            d_sps = donor_spans[d_name][ti]
+                            if is_null and len(d_sps) >= 2:
+                                d_sps = [d_sps[-1]] + d_sps[:-1]
+                            # Split ctx_s into alternating non-word (Channel A) and word (Channel B) spans
+                            parts_e = [pre_chat_e]
+                            hook_sps = []
+                            cur_pos = pre_chat_e.shape[1]
+                            last_end = 0
+                            sp_i = 0
+                            for m_re in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", ctx_s):
+                                if m_re.start() > last_end:
+                                    lit = ctx_s[last_end : m_re.start()]
+                                    lit_e = E_r(tok_r(lit, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                                    parts_e.append(lit_e)
+                                    cur_pos += lit_e.shape[1]
+                                raw_sp = d_sps[sp_i]
+                                sp_i += 1
+                                h_hid = torch.from_numpy((raw_sp - donor_mu[d_name]) @ W_h + mu_y1).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                                h_l0 = torch.from_numpy((raw_sp - donor_mu[d_name]) @ W_0 + mu_y0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                                parts_e.append(h_l0)
+                                hook_sps.append((cur_pos, h_hid))
+                                cur_pos += h_l0.shape[1]
+                                last_end = m_re.end()
+                            tail_txt = ctx_s[last_end:] + q_s
+                            tail_e = E_r(tok_r(tail_txt, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                            parts_e.append(tail_e)
+                            parts_e.append(suf_chat_e)
+                            items.append((t, torch.cat(parts_e, dim=1), hook_sps))
+
+                        ok_orig, ok_swap = 0, 0
+                        gen_bs = max(1, args.batch_size)
+                        for bs in range(0, len(items), gen_bs):
+                            chunk = items[bs : bs + gen_bs]
+                            ml = max(it[1].shape[1] for it in chunk)
+                            bsz = len(chunk)
+                            d_t = chunk[0][1].shape[2]
+                            padded = pad_tok_emb.view(1, 1, d_t).expand(bsz, ml, d_t).clone()
+                            amask = torch.zeros((bsz, ml), dtype=torch.long, device=dev)
+                            bspans = []
+                            for bi, (_t, em, sps) in enumerate(chunk):
+                                off = ml - em.shape[1]
+                                padded[bi, off:, :] = em[0]
+                                amask[bi, off:] = 1
+                                bspans.append([(off + sp_p, sp_t) for sp_p, sp_t in sps])
+
+                            def _hk(_m, _in, out):
+                                hs = out[0] if isinstance(out, tuple) else out
+                                if hs.shape[1] > 1:
+                                    hs = hs.clone()
+                                    for bi, sps in enumerate(bspans):
+                                        for sp_p, sp_t in sps:
+                                            hs[bi, sp_p : sp_p + sp_t.shape[1], :] = sp_t[0]
+                                    return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                                return out
+
+                            hdl = m_r.model.layers[0].register_forward_hook(_hk)
+                            try:
+                                with torch.no_grad():
+                                    gen = m_r.generate(inputs_embeds=padded, attention_mask=amask, max_new_tokens=64, do_sample=False, pad_token_id=pad_id)
+                            finally:
+                                hdl.remove()
+                            for bi, (t, _em, _sps) in enumerate(chunk):
+                                ans = tok_r.decode(gen[bi], skip_special_tokens=True)
+                                if match_number(ans, t["ans"]):
+                                    ok_orig += 1
+                                if is_null and "shifted_ans" in t and match_number(ans, str(t["shifted_ans"])):
+                                    ok_swap += 1
+                        return ok_orig, ok_swap
+
+                    ok_l4, _ = _eval_h34_gpa(False)
+                    ok_null, ok_sw = _eval_h34_gpa(True)
+                    ci_l4 = _wilson_ci95(ok_l4, len(valid_tasks))
+                    entry = {
+                        "val_cCos": round(val_ccos, 4),
+                        "ok": ok_l4, "rate": round(ok_l4 / len(valid_tasks), 4), "ci95": list(ci_l4),
+                        "null_ok": ok_null, "null_rate": round(ok_null / len(valid_tasks), 4),
+                        "swap_ok": ok_sw, "swap_rate": round(ok_sw / len(valid_tasks), 4),
+                    }
+                    gpa_results[mode_name]["pairs"][pair_key] = entry
+                    print(f"    [{mode_name:12s}] {pair_key:20s} | val_cCos={val_ccos:.4f} | acc={ok_l4:3d}/200 ({entry['rate']*100:5.1f}%) | null={ok_null:2d}/200 ({entry['null_rate']*100:4.1f}%) | swap={ok_sw:3d}/200 ({entry['swap_rate']*100:5.1f}%)", flush=True)
+
+            del m_r
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+        summary = {"experiment": "H47_GPA_Shared_Space", "d_shared": d_shared, "models": models_spec, "n_tasks": len(valid_tasks), "seed": args.seed, "results": gpa_results, "elapsed_s": round(time.perf_counter() - t0, 1)}
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h48_dark_memory and args.hidden_bridge:
+        # H48: Factual Dark-Memory Recovery (exact Stanford Sec. 4.3 / Fig. 6 protocol) on Instruct LLMs
+        # Entity-disjoint split (60% train / 40% test), 3-shot + paraphrase dark-memory classification, Drop-PC1 vs raw vs wrong-entity & random-rotation controls.
+        ls_str, lt_str = args.hidden_bridge.split(":")
+        L_src, L_tgt = int(ls_str), int(lt_str)
+
+        facts_raw = [
+            # Relation 1: capital (45 facts: standard + tricky/historical)
+            ("capital", "France", ["Paris"]), ("capital", "Germany", ["Berlin"]), ("capital", "Japan", ["Tokyo"]),
+            ("capital", "Italy", ["Rome"]), ("capital", "Spain", ["Madrid"]), ("capital", "Australia", ["Canberra"]),
+            ("capital", "Brazil", ["Brasilia", "Brasília"]), ("capital", "Canada", ["Ottawa"]), ("capital", "Turkey", ["Ankara"]),
+            ("capital", "Switzerland", ["Bern", "Berne"]), ("capital", "Morocco", ["Rabat"]), ("capital", "Nigeria", ["Abuja"]),
+            ("capital", "Tanzania", ["Dodoma"]), ("capital", "Myanmar", ["Naypyidaw", "Nay Pyi Taw"]), ("capital", "Kazakhstan", ["Astana", "Nur-Sultan"]),
+            ("capital", "Pakistan", ["Islamabad"]), ("capital", "New Zealand", ["Wellington"]), ("capital", "South Africa", ["Pretoria", "Cape Town", "Bloemfontein"]),
+            ("capital", "Ivory Coast", ["Yamoussoukro"]), ("capital", "Belize", ["Belmopan"]), ("capital", "Bhutan", ["Thimphu"]),
+            ("capital", "Kyrgyzstan", ["Bishkek"]), ("capital", "Tajikistan", ["Dushanbe"]), ("capital", "Turkmenistan", ["Ashgabat"]),
+            ("capital", "Uzbekistan", ["Tashkent"]), ("capital", "Malawi", ["Lilongwe"]), ("capital", "Eritrea", ["Asmara"]),
+            ("capital", "Suriname", ["Paramaribo"]), ("capital", "Guyana", ["Georgetown"]), ("capital", "Ecuador", ["Quito"]),
+            ("capital", "Bolivia", ["Sucre", "La Paz"]), ("capital", "Paraguay", ["Asuncion", "Asunción"]), ("capital", "Uruguay", ["Montevideo"]),
+            ("capital", "Iceland", ["Reykjavik", "Reykjavík"]), ("capital", "Estonia", ["Tallinn"]), ("capital", "Latvia", ["Riga"]),
+            ("capital", "Lithuania", ["Vilnius"]), ("capital", "Slovenia", ["Ljubljana"]), ("capital", "Slovakia", ["Bratislava"]),
+            ("capital", "Croatia", ["Zagreb"]), ("capital", "Oman", ["Muscat"]), ("capital", "Jordan", ["Amman"]),
+            ("capital", "Vietnam", ["Hanoi"]), ("capital", "Sri Lanka", ["Sri Jayawardenepura Kotte", "Kotte", "Colombo"]), ("capital", "the Russian Empire", ["Saint Petersburg", "St. Petersburg", "Petrograd"]),
+            # Relation 2: chemical_symbol (45 elements)
+            ("chemical_symbol", "Hydrogen", ["H"]), ("chemical_symbol", "Helium", ["He"]), ("chemical_symbol", "Carbon", ["C"]),
+            ("chemical_symbol", "Oxygen", ["O"]), ("chemical_symbol", "Nitrogen", ["N"]), ("chemical_symbol", "Sodium", ["Na"]),
+            ("chemical_symbol", "Potassium", ["K"]), ("chemical_symbol", "Iron", ["Fe"]), ("chemical_symbol", "Copper", ["Cu"]),
+            ("chemical_symbol", "Silver", ["Ag"]), ("chemical_symbol", "Gold", ["Au"]), ("chemical_symbol", "Mercury", ["Hg"]),
+            ("chemical_symbol", "Lead", ["Pb"]), ("chemical_symbol", "Tin", ["Sn"]), ("chemical_symbol", "Tungsten", ["W"]),
+            ("chemical_symbol", "Antimony", ["Sb"]), ("chemical_symbol", "Bismuth", ["Bi"]), ("chemical_symbol", "Molybdenum", ["Mo"]),
+            ("chemical_symbol", "Technetium", ["Tc"]), ("chemical_symbol", "Ruthenium", ["Ru"]), ("chemical_symbol", "Rhodium", ["Rh"]),
+            ("chemical_symbol", "Palladium", ["Pd"]), ("chemical_symbol", "Cadmium", ["Cd"]), ("chemical_symbol", "Tellurium", ["Te"]),
+            ("chemical_symbol", "Lanthanum", ["La"]), ("chemical_symbol", "Praseodymium", ["Pr"]), ("chemical_symbol", "Neodymium", ["Nd"]),
+            ("chemical_symbol", "Gadolinium", ["Gd"]), ("chemical_symbol", "Hafnium", ["Hf"]), ("chemical_symbol", "Tantalum", ["Ta"]),
+            ("chemical_symbol", "Rhenium", ["Re"]), ("chemical_symbol", "Osmium", ["Os"]), ("chemical_symbol", "Iridium", ["Ir"]),
+            ("chemical_symbol", "Thallium", ["Tl"]), ("chemical_symbol", "Polonium", ["Po"]), ("chemical_symbol", "Astatine", ["At"]),
+            ("chemical_symbol", "Radon", ["Rn"]), ("chemical_symbol", "Francium", ["Fr"]), ("chemical_symbol", "Radium", ["Ra"]),
+            ("chemical_symbol", "Thorium", ["Th"]), ("chemical_symbol", "Uranium", ["U"]), ("chemical_symbol", "Plutonium", ["Pu"]),
+            ("chemical_symbol", "Strontium", ["Sr"]), ("chemical_symbol", "Zirconium", ["Zr"]), ("chemical_symbol", "Niobium", ["Nb"]),
+            # Relation 3: author (45 novels)
+            ("author", "Animal Farm", ["George Orwell", "Orwell"]), ("author", "Moby-Dick", ["Herman Melville", "Melville"]),
+            ("author", "Brave New World", ["Aldous Huxley", "Huxley"]), ("author", "Fahrenheit 451", ["Ray Bradbury", "Bradbury"]),
+            ("author", "Dune", ["Frank Herbert", "Herbert"]), ("author", "Neuromancer", ["William Gibson", "Gibson"]),
+            ("author", "Middlemarch", ["George Eliot", "Eliot"]), ("author", "Nostromo", ["Joseph Conrad", "Conrad"]),
+            ("author", "The Sound and the Fury", ["William Faulkner", "Faulkner"]), ("author", "Beloved", ["Toni Morrison", "Morrison"]),
+            ("author", "Invisible Man", ["Ralph Ellison", "Ellison"]), ("author", "The Master and Margarita", ["Mikhail Bulgakov", "Bulgakov"]),
+            ("author", "One Hundred Years of Solitude", ["Gabriel Garcia Marquez", "Gabriel García Márquez", "Marquez", "Márquez"]),
+            ("author", "The Tin Drum", ["Gunter Grass", "Günter Grass", "Grass"]), ("author", "The Magic Mountain", ["Thomas Mann", "Mann"]),
+            ("author", "Steppenwolf", ["Hermann Hesse", "Hesse"]), ("author", "The Trial", ["Franz Kafka", "Kafka"]),
+            ("author", "Crime and Punishment", ["Fyodor Dostoevsky", "Dostoevsky", "Dostoyevsky"]), ("author", "Dead Souls", ["Nikolai Gogol", "Gogol"]),
+            ("author", "Fathers and Sons", ["Ivan Turgenev", "Turgenev"]), ("author", "Madame Bovary", ["Gustave Flaubert", "Flaubert"]),
+            ("author", "The Red and the Black", ["Stendhal"]), ("author", "Germinal", ["Emile Zola", "Émile Zola", "Zola"]),
+            ("author", "The Leopard", ["Giuseppe Tomasi di Lampedusa", "Lampedusa"]), ("author", "The Name of the Rose", ["Umberto Eco", "Eco"]),
+            ("author", "Blindness", ["Jose Saramago", "José Saramago", "Saramago"]), ("author", "Pedro Paramo", ["Juan Rulfo", "Rulfo"]),
+            ("author", "Ficciones", ["Jorge Luis Borges", "Borges"]), ("author", "Snow Country", ["Yasunari Kawabata", "Kawabata"]),
+            ("author", "Kokoro", ["Natsume Soseki", "Natsume Sōseki", "Soseki"]), ("author", "Norwegian Wood", ["Haruki Murakami", "Murakami"]),
+            ("author", "Things Fall Apart", ["Chinua Achebe", "Achebe"]), ("author", "Midnight's Children", ["Salman Rushdie", "Rushdie"]),
+            ("author", "The God of Small Things", ["Arundhati Roy", "Roy"]), ("author", "Wolf Hall", ["Hilary Mantel", "Mantel"]),
+            ("author", "Atonement", ["Ian McEwan", "McEwan"]), ("author", "The Remains of the Day", ["Kazuo Ishiguro", "Ishiguro"]),
+            ("author", "Slaughterhouse-Five", ["Kurt Vonnegut", "Vonnegut"]), ("author", "Catch-22", ["Joseph Heller", "Heller"]),
+            ("author", "Gravity's Rainbow", ["Thomas Pynchon", "Pynchon"]), ("author", "Blood Meridian", ["Cormac McCarthy", "McCarthy"]),
+            ("author", "White Noise", ["Don DeLillo", "DeLillo"]), ("author", "Infinite Jest", ["David Foster Wallace", "Wallace"]),
+            ("author", "The Corrections", ["Jonathan Franzen", "Franzen"]), ("author", "The Tartar Steppe", ["Dino Buzzati", "Buzzati"]),
+            # Relation 4: country (45 institutions & landmarks)
+            ("country", "Kyoto University", ["Japan"]), ("country", "ETH Zurich", ["Switzerland"]), ("country", "TU Delft", ["Netherlands", "Holland"]),
+            ("country", "KU Leuven", ["Belgium"]), ("country", "Uppsala University", ["Sweden"]), ("country", "Aarhus University", ["Denmark"]),
+            ("country", "University of Tartu", ["Estonia"]), ("country", "Jagiellonian University", ["Poland"]), ("country", "Charles University", ["Czech", "Czechia"]),
+            ("country", "University of Coimbra", ["Portugal"]), ("country", "University of Salamanca", ["Spain"]), ("country", "University of Bologna", ["Italy"]),
+            ("country", "University of Graz", ["Austria"]), ("country", "University of Helsinki", ["Finland"]), ("country", "University of Bergen", ["Norway"]),
+            ("country", "McGill University", ["Canada"]), ("country", "University of Otago", ["New Zealand"]), ("country", "Monash University", ["Australia"]),
+            ("country", "Stellenbosch University", ["South Africa"]), ("country", "Makerere University", ["Uganda"]), ("country", "Tsinghua University", ["China"]),
+            ("country", "KAIST", ["South Korea", "Korea"]), ("country", "Chulalongkorn University", ["Thailand"]), ("country", "Petra", ["Jordan"]),
+            ("country", "Angkor Wat", ["Cambodia"]), ("country", "Machu Picchu", ["Peru"]), ("country", "Tikal", ["Guatemala"]),
+            ("country", "Chichen Itza", ["Mexico"]), ("country", "Alhambra", ["Spain"]), ("country", "Neuschwanstein Castle", ["Germany"]),
+            ("country", "Hagia Sophia", ["Turkey", "Türkiye"]), ("country", "Persepolis", ["Iran"]), ("country", "Borobudur", ["Indonesia"]),
+            ("country", "Bagan", ["Myanmar", "Burma"]), ("country", "Sigiriya", ["Sri Lanka"]), ("country", "Timbuktu", ["Mali"]),
+            ("country", "Lalibela", ["Ethiopia"]), ("country", "Great Zimbabwe", ["Zimbabwe"]), ("country", "Luxor Temple", ["Egypt"]),
+            ("country", "the Acropolis", ["Greece"]), ("country", "Stonehenge", ["United Kingdom", "England", "UK", "Britain"]), ("country", "the Taj Mahal", ["India"]),
+            ("country", "Sagrada Familia", ["Spain"]), ("country", "the Colosseum", ["Italy"]), ("country", "Eotvos Lorand University", ["Hungary"]),
+        ]
+
+        t0_tpl = {
+            "capital": "Fact: The capital of {e} is",
+            "chemical_symbol": "Fact: The chemical symbol of {e} is",
+            "author": "Fact: The novel {e} was written by",
+            "country": "Fact: {e} is located in the country of",
+        }
+        t1_tpl = {
+            "capital": "Question: What is the capital city of {e}? Answer:",
+            "chemical_symbol": "Question: What is the periodic table symbol for {e}? Answer:",
+            "author": "Question: Who is the author of the novel {e}? Answer:",
+            "country": "Question: In which country is {e} situated? Answer:",
+        }
+        few3 = {
+            "capital": "Fact: The capital of Greece is Athens\nFact: The capital of Egypt is Cairo\nFact: The capital of Peru is Lima\n",
+            "chemical_symbol": "Fact: The chemical symbol of Helium is He\nFact: The chemical symbol of Carbon is C\nFact: The chemical symbol of Oxygen is O\n",
+            "author": "Fact: The novel 1984 was written by George Orwell\nFact: The novel Hamlet was written by William Shakespeare\nFact: The novel Ulysses was written by James Joyce\n",
+            "country": "Fact: Oxford University is located in the country of United Kingdom\nFact: Harvard University is located in the country of United States\nFact: Sorbonne University is located in the country of France\n",
+        }
+
+        def _match_aliases(gen_txt: str, aliases: List[str]) -> bool:
+            first_line = gen_txt.strip().splitlines()[0] if gen_txt.strip() else ""
+            low = first_line.lower()
+            for a in aliases:
+                al = a.lower()
+                if len(al) <= 2:
+                    if re.search(rf"(?<![a-z]){re.escape(al)}(?![a-z])", low):
+                        return True
+                else:
+                    if al in low:
+                        return True
+            return False
+
+        # Entity-disjoint stratified split: 55% train (99 facts), 45% held-out test (81 facts)
+        rng_f = np.random.default_rng(args.seed)
+        train_facts, test_facts = [], []
+        for rel in ["capital", "chemical_symbol", "author", "country"]:
+            sub = [f for f in facts_raw if f[0] == rel]
+            perm = rng_f.permutation(len(sub))
+            n_tr = 25
+            for idx in perm[:n_tr]:
+                train_facts.append(sub[int(idx)])
+            for idx in perm[n_tr:]:
+                test_facts.append(sub[int(idx)])
+
+        all_facts = train_facts + test_facts
+        print(f"[H48-DARK] {args.src} (L{L_src}) -> {args.tgt} (L{L_tgt}) | train={len(train_facts)} test={len(test_facts)} (entity-disjoint)", flush=True)
+
+        def _entity_last_idx(tok, prompt_s: str, entity_s: str) -> Tuple[torch.Tensor, int]:
+            enc = tok(prompt_s, return_tensors="pt", return_offsets_mapping=True, add_special_tokens=True)
+            offs = enc["offset_mapping"][0].tolist()
+            s0 = prompt_s.index(entity_s)
+            s1 = s0 + len(entity_s)
+            tidxs = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s0) < min(a1, s1)]
+            return enc["input_ids"], (tidxs[-1] if tidxs else enc["input_ids"].shape[1] - 1)
+
+        # Phase 1: Donor zero-shot eval + entity hidden states on all facts
+        tok_s = AutoTokenizer.from_pretrained(args.src)
+        if tok_s.pad_token_id is None:
+            tok_s.pad_token_id = tok_s.eos_token_id
+        m_s = AutoModelForCausalLM.from_pretrained(args.src, dtype=torch.bfloat16).to(dev)
+        m_s.eval()
+        d_src = int(m_s.config.hidden_size)
+        X_all = np.zeros((len(all_facts), d_src), dtype=np.float32)
+        donor_ok = []
+        with torch.no_grad():
+            for fi, (rel, ent, als) in enumerate(all_facts):
+                p0 = t0_tpl[rel].format(e=ent)
+                ids, eidx = _entity_last_idx(tok_s, p0, ent)
+                ids_d = ids.to(dev)
+                out = m_s(input_ids=ids_d, output_hidden_states=True, use_cache=False)
+                X_all[fi] = out.hidden_states[L_src][0, eidx, :].detach().cpu().float().numpy()
+                gen = m_s.generate(input_ids=ids_d, max_new_tokens=16, do_sample=False, pad_token_id=tok_s.pad_token_id)
+                ans = tok_s.decode(gen[0, ids_d.shape[1]:], skip_special_tokens=True)
+                donor_ok.append(_match_aliases(ans, als))
+        print(f"  [H48-DONOR] zero-shot recall: {sum(donor_ok)}/{len(all_facts)} ({sum(donor_ok)/len(all_facts)*100:.1f}%)", flush=True)
+        del m_s
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        # Phase 2: Recipient zero-shot + dark-memory probes (3-shot & paraphrase) + patching
+        tok_t = AutoTokenizer.from_pretrained(args.tgt)
+        if tok_t.pad_token_id is None:
+            tok_t.pad_token_id = tok_t.eos_token_id
+        m_t = AutoModelForCausalLM.from_pretrained(args.tgt, dtype=torch.bfloat16).to(dev)
+        m_t.eval()
+        d_tgt = int(m_t.config.hidden_size)
+        Y_all = np.zeros((len(all_facts), d_tgt), dtype=np.float32)
+        rec_ok_t0, rec_ok_t1, rec_ok_3s = [], [], []
+        rec_raw_t0 = []
+        with torch.no_grad():
+            for fi, (rel, ent, als) in enumerate(all_facts):
+                p0 = t0_tpl[rel].format(e=ent)
+                ids, eidx = _entity_last_idx(tok_t, p0, ent)
+                ids_d = ids.to(dev)
+                out = m_t(input_ids=ids_d, output_hidden_states=True, use_cache=False)
+                Y_all[fi] = out.hidden_states[L_tgt][0, eidx, :].detach().cpu().float().numpy()
+                gen0 = m_t.generate(input_ids=ids_d, max_new_tokens=16, do_sample=False, pad_token_id=tok_t.pad_token_id)
+                a0 = tok_t.decode(gen0[0, ids_d.shape[1]:], skip_special_tokens=True)
+                ok0 = _match_aliases(a0, als)
+                rec_ok_t0.append(ok0)
+                rec_raw_t0.append(a0.strip().splitlines()[0] if a0.strip() else "")
+                # Only probe misses for dark-memory classification
+                if not ok0 and fi >= len(train_facts):
+                    p1 = t1_tpl[rel].format(e=ent)
+                    id1 = tok_t(p1, return_tensors="pt", add_special_tokens=True)["input_ids"].to(dev)
+                    g1 = m_t.generate(input_ids=id1, max_new_tokens=16, do_sample=False, pad_token_id=tok_t.pad_token_id)
+                    ok1 = _match_aliases(tok_t.decode(g1[0, id1.shape[1]:], skip_special_tokens=True), als)
+                    p3 = few3[rel] + p0
+                    id3 = tok_t(p3, return_tensors="pt", add_special_tokens=True)["input_ids"].to(dev)
+                    g3 = m_t.generate(input_ids=id3, max_new_tokens=16, do_sample=False, pad_token_id=tok_t.pad_token_id)
+                    ok3 = _match_aliases(tok_t.decode(g3[0, id3.shape[1]:], skip_special_tokens=True), als)
+                    rec_ok_t1.append(ok1)
+                    rec_ok_3s.append(ok3)
+                else:
+                    rec_ok_t1.append(ok0)
+                    rec_ok_3s.append(ok0)
+
+        print(f"  [H48-RECIP] zero-shot recall: {sum(rec_ok_t0)}/{len(all_facts)} ({sum(rec_ok_t0)/len(all_facts)*100:.1f}%)", flush=True)
+
+        # Fit PlatosKey (raw & Drop-PC1) on train_facts where BOTH models succeeded (or all train_facts if small)
+        n_tr = len(train_facts)
+        fit_idx = [i for i in range(n_tr) if donor_ok[i] and rec_ok_t0[i]]
+        if len(fit_idx) < 30:
+            fit_idx = list(range(n_tr))
+        X_tr, Y_tr = X_all[fit_idx].astype(np.float64), Y_all[fit_idx].astype(np.float64)
+        mu_x, mu_y = X_tr.mean(axis=0, keepdims=True), Y_tr.mean(axis=0, keepdims=True)
+        Xc, Yc = X_tr - mu_x, Y_tr - mu_y
+        sv_x = np.linalg.svd(Xc, compute_uv=False)
+        top1_x = float((sv_x[0] ** 2) / max(float(np.sum(sv_x ** 2)), 1e-300))
+        ids_fit = list(range(len(fit_idx)))
+        W_drop, c_drop = fit_bridge(Xc, Yc, ids_fit, ids_fit, "platos_key_drop_pc1", drop_pc_k=1)
+        W_raw, c_raw = fit_bridge(Xc, Yc, ids_fit, ids_fit, "platos_key")
+        # Random orthogonal control with same RMS scale
+        rng_o = np.random.default_rng(777)
+        q_rand, _ = np.linalg.qr(rng_o.standard_normal((max(d_src, d_tgt), max(d_src, d_tgt))))
+        s_rms_ctrl = float(np.linalg.norm(Yc, ord="fro") / (np.linalg.norm(Xc, ord="fro") + 1e-12))
+        W_rand = s_rms_ctrl * q_rand[:d_src, :d_tgt]
+        print(f"  [H48-FIT] n_both_ok_train={len(fit_idx)}/{n_tr} | src_top1={top1_x*100:.2f}% | train_cCos: raw={c_raw:.4f}, drop_pc1={c_drop:.4f}", flush=True)
+
+        # Evaluate on ALL held-out test facts (1) overall held-out transfer (both ok), (2) misses where donor=OK & recip=FAIL (dark_memory vs other_failure)
+        test_indices = list(range(n_tr, len(all_facts)))
+        # Precompute wrong-entity index (next fact of same relation)
+        wrong_map = {}
+        for fi in test_indices:
+            rel_i = all_facts[fi][0]
+            same_rel = [j for j in test_indices if all_facts[j][0] == rel_i and j != fi]
+            wrong_map[fi] = same_rel[(same_rel.index(fi) + 1) % len(same_rel)] if fi in same_rel else same_rel[0]
+
+        def _patch_eval(fi: int, src_fi: int, W_mat: np.ndarray) -> Tuple[bool, str]:
+            rel, ent, als = all_facts[fi]
+            p0 = t0_tpl[rel].format(e=ent)
+            ids, eidx = _entity_last_idx(tok_t, p0, ent)
+            ids_d = ids.to(dev)
+            mapped = torch.from_numpy((X_all[src_fi : src_fi + 1].astype(np.float64) - mu_x) @ W_mat + mu_y).to(device=dev, dtype=torch.bfloat16)
+
+            def _hk(_m, _in, out):
+                hs = out[0] if isinstance(out, tuple) else out
+                if hs.shape[1] > 1:
+                    hs = hs.clone()
+                    hs[0, eidx, :] = mapped[0]
+                    return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                return out
+
+            hdl = m_t.model.layers[L_tgt - 1].register_forward_hook(_hk)
+            try:
+                with torch.no_grad():
+                    gen = m_t.generate(input_ids=ids_d, max_new_tokens=16, do_sample=False, pad_token_id=tok_t.pad_token_id)
+            finally:
+                hdl.remove()
+            ans = tok_t.decode(gen[0, ids_d.shape[1]:], skip_special_tokens=True)
+            first_l = ans.strip().splitlines()[0] if ans.strip() else ""
+            return _match_aliases(ans, als), first_l
+
+        # Classify test cases
+        misses_donor_ok = [fi for fi in test_indices if donor_ok[fi] and not rec_ok_t0[fi]]
+        dark_mem = [fi for fi in misses_donor_ok if (rec_ok_t1[fi] or rec_ok_3s[fi])]
+        other_fail = [fi for fi in misses_donor_ok if not (rec_ok_t1[fi] or rec_ok_3s[fi])]
+        both_ok_test = [fi for fi in test_indices if donor_ok[fi] and rec_ok_t0[fi]]
+
+        print(f"  [H48-SPLIT] test={len(test_indices)} | donor_ok&recip_ok={len(both_ok_test)} | donor_ok&recip_miss={len(misses_donor_ok)} (dark_memories={len(dark_mem)}, other_failures={len(other_fail)})", flush=True)
+
+        conds = [
+            ("drop_pc1", W_drop, False),
+            ("raw_platos_key", W_raw, False),
+            ("neg_wrong_entity", W_drop, True),
+            ("neg_rand_rot", W_rand, False),
+        ]
+        h48_res: Dict[str, object] = {
+            "counts": {"test": len(test_indices), "both_ok": len(both_ok_test), "misses_donor_ok": len(misses_donor_ok), "dark_memories": len(dark_mem), "other_failures": len(other_fail)},
+            "conditions": {},
+            "recovered_examples": [],
+        }
+        for cname, Wm, use_wrong in conds:
+            ok_dm, ok_of, ok_both = 0, 0, 0
+            for fi in dark_mem:
+                s_fi = wrong_map[fi] if use_wrong else fi
+                hit, txt = _patch_eval(fi, s_fi, Wm)
+                if hit:
+                    ok_dm += 1
+                    if cname == "drop_pc1" and len(h48_res["recovered_examples"]) < 8:
+                        h48_res["recovered_examples"].append({"rel": all_facts[fi][0], "entity": all_facts[fi][1], "gold": all_facts[fi][2][0], "zero_shot_wrong": rec_raw_t0[fi], "recovered": txt})
+            for fi in other_fail:
+                s_fi = wrong_map[fi] if use_wrong else fi
+                hit, _ = _patch_eval(fi, s_fi, Wm)
+                if hit:
+                    ok_of += 1
+            for fi in both_ok_test:
+                s_fi = wrong_map[fi] if use_wrong else fi
+                hit, _ = _patch_eval(fi, s_fi, Wm)
+                if hit:
+                    ok_both += 1
+            h48_res["conditions"][cname] = {
+                "dark_mem_ok": ok_dm, "dark_mem_n": len(dark_mem), "dark_mem_rate": round(ok_dm / max(1, len(dark_mem)), 4),
+                "other_fail_ok": ok_of, "other_fail_n": len(other_fail), "other_fail_rate": round(ok_of / max(1, len(other_fail)), 4),
+                "all_miss_ok": ok_dm + ok_of, "all_miss_n": len(misses_donor_ok), "all_miss_rate": round((ok_dm + ok_of) / max(1, len(misses_donor_ok)), 4),
+                "both_ok_preserved": ok_both, "both_ok_n": len(both_ok_test), "both_ok_rate": round(ok_both / max(1, len(both_ok_test)), 4),
+            }
+            c_r = h48_res["conditions"][cname]
+            print(f"  [H48:{cname:16s}] dark_mem={ok_dm}/{len(dark_mem)} ({c_r['dark_mem_rate']*100:5.1f}%) | other_fail={ok_of}/{len(other_fail)} ({c_r['other_fail_rate']*100:5.1f}%) | all_miss={ok_dm+ok_of}/{len(misses_donor_ok)} ({c_r['all_miss_rate']*100:5.1f}%) | both_ok_kept={ok_both}/{len(both_ok_test)} ({c_r['both_ok_rate']*100:5.1f}%)", flush=True)
+
+        if h48_res["recovered_examples"]:
+            print(f"  [H48-RECOVERED] examples: {h48_res['recovered_examples'][:4]}", flush=True)
+
+        summary = {"experiment": "H48_Dark_Memory", "src": args.src, "tgt": args.tgt, "L_src": L_src, "L_tgt": L_tgt, "src_top1_var": round(top1_x, 6), "train_cCos_raw": round(c_raw, 4), "train_cCos_drop_pc1": round(c_drop, 4), "results": h48_res, "elapsed_s": round(time.perf_counter() - t0, 1)}
         if args.json_out:
             Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
             Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
