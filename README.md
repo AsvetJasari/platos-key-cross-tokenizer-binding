@@ -6,7 +6,7 @@
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer Variable Binding and Phi-3.5 Rank-1 Outlier Spike (H31b-H38)" />
 </p>
 
-Independent empirical follow-up (Nov 28 – Dec 21, 2026; falsification series `H1`–`H38`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+Independent empirical follow-up (Nov 28 – Dec 22, 2026; falsification series `H1`–`H40`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
 
 Starting from an initial question on applying closed-form hidden-state transfer *beyond single-entity factual recall* to structured computation, this repository tests **cross-tokenizer multi-variable binding** (`SentencePiece L16 → BPE L1`) under strict causal counterfactual controls (`N = 200`, `seed = 42`), directly comparing centered Ridge regression against Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -38,6 +38,8 @@ Four concrete mechanical things happen when you actually try it:
    Projecting out **only that single dimension** ($X_{\text{defl}} = X_c(I - v_1^T v_1)$) prior to unmodified `PlatosKey` ($s_{\text{rms}}$) restores `Phi-3.5 → Qwen3` from **`2.0 %` to `62.5 %`** (`+60.5 pp`), drops null control to **`1.0 %`**, and lifts counterfactual swap accuracy from **`5.0 %` to `67.0 %`** (`+62.0 pp`, matching centered Ridge at `65.5 %`).
 4. **Method-Invariant Zero-Shot Identifier Boundary (`H35` / `H36b` / `H38b`):**
    On 9 completely unseen variable names across 3 new domains (`0 %` word and subword overlap with the `3,488` calibration anchors, holding numbers and permutations identical via `seed = 42`), **all** methods and **both** source models drop to **`4.0–8.0 %`**. Linear/orthogonal cross-tokenizer bridges therefore act as a **calibrated domain-vocabulary (data-dictionary) interface**, not a free open-vocabulary translator.
+5. **4-Family Generality of the Rank-1 Outlier Spike, Bidirectional Symmetry & Transitive Chaining (`H39`–`H40`):**
+   Extending to **4 instruct model families** (`Mistral-7B`, `Phi-3.5-mini`, `Qwen3-1.7B`, `SmolLM2-1.7B`), **3 of 4 families** (`Phi-3.5` `99.82 %`, `Qwen3` `99.77 %`, `SmolLM2` `99.87 %`) exhibit the exact same `r90 = 1` `PC1` outlier in `L16`—collapsing even **within-model** (`Qwen3 → Qwen3`: `5.0 % → 63.5 %`; `Phi-3.5 → Phi-3.5`: `7.5 % → 53.5 %`) under raw `PlatosKey` and jumping **`+46` to `+80 pp`** with `Drop-PC1` (`SmolLM2 → Qwen3`: `3.5 % → 83.5 %` = `131.5 %` within-model retention; reverse `BPE → SentencePiece` `Qwen3 → Mistral`: `0.0 % → 75.5 %` = `114.4 %` retention). Analytically composing $f_{BC} \circ f_{AB}$ without running $B$ preserves **`96.7–122.2 %`** of direct $A \to C$ accuracy on **5 of 6** ordered triples, while cleanly falsifying the narrow-bottleneck path `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` (`14.5 %`).
 
 ---
 
@@ -52,6 +54,8 @@ The labels `H31b`–`H38` are sequential falsification hypothesis IDs retained v
 - **`H36`** — Direct benchmark against Stanford's exact `PlatosKey` ($s_{\text{rms}}$, `float64`) on `H34` (`H36a`) and `H35` (`H36b`).
 - **`H37`** — Layer sweep (`L8`, `L10`, `L12`, `L16`), `PCAProcrustes(rank=256)`, and singular-value spectrum diagnostics explaining the `Phi-3.5` collapse.
 - **`H38`** — Surgical 1-dimension outlier deflation (`Drop-PC1`) prior to unmodified `PlatosKey` ($s_{\text{rms}}$) on `H34` (`H38a`) and `H35` (`H38b`).
+- **`H39`** — Full 3×3 within-model-normalized retention matrix (`Mistral-7B`, `Phi-3.5-mini`, `Qwen3-1.7B`, including reverse `BPE → SentencePiece`) plus 4th instruct family `SmolLM2-1.7B-Instruct` (`results/h39_h40/`).
+- **`H40`** — Transitive chaining $f_{BC} \circ f_{AB}$ (`--mid-model` / `--mid-drop-pc1`) across all 6 ordered triples without executing intermediate model $B$ (`results/h39_h40/`).
 
 ---
 
@@ -85,6 +89,51 @@ All models run in `bfloat16` (`enable_thinking=False`, `attn_implementation="sdp
 
 ---
 
+## Follow-Up Expansion (`H39`–`H40`): 4-Family Retention Matrix & Transitive Chaining (`N = 200`, `seed = 42`)
+
+<p align="center">
+  <img src="assets/h39_h40_matrix_and_chaining.png" width="98%" alt="4-Family Rank-1 Outlier Generality, Retention Matrix (H39), and Transitive Chaining A->B->C (H40)" />
+</p>
+
+Directly paralleling **Figure 7** (within-model-normalized retention) and **Section 4.2 / Table 5** (multi-hop composition without running $B$) of *Plato's Key*, all 20 raw JSONs are in [`results/h39_h40/`](results/h39_h40/).
+
+### 1. 4-Family `r90 = 1` Generality & Bidirectional Retention (`H39`, `L16 → L1`)
+
+Three of four tested instruct families (`Phi-3.5` SP `99.82 %`, `Qwen3` BPE `99.77 %`, `SmolLM2` BPE `99.87 %`) exhibit a rank-1 `PC1` outlier in `L16` (`r90 = 1`), whereas all recipient `L1` layers are clean (`top1_var = 5.2–20.7 %`, `r90 = 60–122`). Even **within-model** (`L16 → L1`) transfer collapses under raw `PlatosKey` until `Drop-PC1` removes that single axis:
+
+| Donor → Recipient (`L16 → L1`, `N = 200`) | Raw `PlatosKey` | **`+ Drop-PC1`** | **Retention** *(vs. Within)* | Null | Counterfactual Swap *(Swap Ret.)* |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen3 → Qwen3`** *(Within-Model)* | `5.0 %` | **`63.5 %`** | `100.0 %` | `1.0 %` | `56.5 %` *(100 %)* |
+| **`Mistral → Mistral`** *(Within-Model)* | **`66.0 %`** | – | `100.0 %` | `3.5 %` | `31.5 %` *(100 %)* |
+| **`Phi-3.5 → Phi-3.5`** *(Within-Model)* | `7.5 %` | **`53.5 %`** | `100.0 %` | `3.0 %` | `16.0 %` *(100 %)* |
+| **`SmolLM2 → Qwen3`** *(BPE → BPE, `r90=1`)* | `3.5 %` | **`83.5 %`** | **`131.5 %`** | **`0.5 %`** | **`68.0 %`** *(120.4 %)* |
+| **`Mistral → Qwen3`** *(SP → BPE, `r90=249`)* | **`75.0 %`** | – | **`118.1 %`** | `1.5 %` | **`76.5 %`** *(135.4 %)* |
+| **`Phi-3.5 → Qwen3`** *(SP → BPE, `r90=1`)* | `2.0 %` | **`62.5 %`** | **`98.4 %`** | `1.0 %` | **`67.0 %`** *(118.6 %)* |
+| **`Qwen3 → Mistral`** *(BPE → SP, reverse)* | `0.0 %` | **`75.5 %`** | **`114.4 %`** | `5.0 %` | **`32.5 %`** *(103.2 %)* |
+| **`Phi-3.5 → Mistral`** *(SP → SP, `r90=1`)* | `0.5 %` | **`69.5 %`** | **`105.3 %`** | **`0.5 %`** | **`33.0 %`** *(104.8 %)* |
+| **`Mistral → Phi-3.5`** *(SP → SP, `Phi-3.5` tgt)* | **`39.0 %`** | – | **`72.9 %`** | `13.5 %` | **`19.0 %`** *(118.8 %)* |
+| **`Qwen3 → Phi-3.5`** *(BPE → SP, `Phi-3.5` tgt)* | – | **`27.0 %`** | **`50.5 %`** | `9.0 %` | `8.5 %` *(53.1 %)* |
+
+*(Note: `Mistral-7B-Instruct` frequently takes the absolute value of negative physical quantities during swaps, capping its own within-model swap ceiling at `31.5 %`; relative to that diagonal, both `Qwen3 → Mistral` (`103.2 %`) and `Phi-3.5 → Mistral` (`104.8 %`) achieve full within-model swap parity.)*
+
+### 2. Transitive Chaining $A \to B \to C$ Without Running $B$ (`H40`, all 6 ordered triples)
+
+Composing $W_{ABC} = W_{AB} W_{BC}$ analytically in `float64` (so $\mu_B$ cancels identically and intermediate model $B$ is never executed at inference) preserves **`96.7–122.2 %`** of direct $A \to C$ accuracy on **5 of 6** triples:
+
+| Triple $A \to B \to C$ (`L16 → L16 → L1`, `N = 200`) | `val_cCos` | Composed | Direct $A{\to}C$ | **% of Direct** | Null | Swap |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Phi-3.5 (Drop-PC1) → Mistral → Qwen3`** | `0.7633` | **`67.5 %`** | `62.5 %` | **`108.0 %`** | **`1.5 %`** | **`67.5 %`** |
+| **`Mistral → Phi-3.5 (raw) → Qwen3`** | `0.7234` | **`75.5 %`** | `75.0 %` | **`100.7 %`** | `5.5 %` | `56.0 %` |
+| **`Mistral → Phi-3.5 (--mid-drop-pc1) → Qwen3`** | `0.7154` | **`72.5 %`** | `75.0 %` | **`96.7 %`** | `6.5 %` | **`70.5 %`** *(+14.5 pp)* |
+| **`Qwen3 (Drop-PC1) → Phi-3.5 (--mid-drop-pc1) → Mistral`** | `0.7045` | **`75.0 %`** | `75.5 %` | **`99.3 %`** | `3.5 %` | **`30.5 %`** |
+| **`Phi-3.5 (Drop-PC1) → Qwen3 (--mid-drop-pc1) → Mistral`** | `0.7554` | **`67.5 %`** | `69.5 %` | **`97.1 %`** | **`0.5 %`** | **`31.0 %`** |
+| **`Qwen3 (Drop-PC1) → Mistral → Phi-3.5`** | `0.6203` | **`33.0 %`** | `27.0 %` | **`122.2 %`** | `11.0 %` | **`18.0 %`** |
+| **`Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)`** *(falsified)* | `0.6403` | `14.5 %` | `39.0 %` | **`37.2 %`** | `15.0 %` | `16.0 %` |
+
+*(Notice the clean scale-cancellation mechanism in `Mistral → Phi-3.5 (raw) → Qwen3`: $s_{AB} = \|M_c\|_F / \|X_c\|_F$ and $s_{BC} = \|Y_c\|_F / \|M_c\|_F$ cancel the global `PC1` scale mismatch, yet `--mid-drop-pc1` still raises causal counterfactual swap by **`+14.5 pp`** (`56.0 % → 70.5 %`). Conversely, compressing `4096-D → 2048-D → 3072-D` through `Qwen3` into the weaker `Phi-3.5` recipient cleanly falsifies that bottleneck path.)*
+
+---
+
 ## Task & Causal Control Design
 
 To eliminate positional and magnitude heuristics (which previously allowed 2-variable tasks to score `90–95 %` without reading variable names), each of the `N = 200` prompts contains **three variables with a numeric distractor** across 3 domains (`signal`, `textile`, `politics`), with randomized slot order and balanced distractor regimes (`largest = 67`, `middle = 67`, `smallest = 66`):
@@ -99,9 +148,9 @@ To eliminate positional and magnitude heuristics (which previously allowed 2-var
 ## Reproduction
 
 **Tested Environment & Checkpoints**
-- **Hardware:** Single **NVIDIA DGX Spark (GB10, 128 GB unified memory, `aarch64`)**. Peak memory is `~18–22 GB` (`Mistral-7B` + `Qwen3-1.7B` in `bfloat16`), so all runs also fit on a single `24 GB` GPU; runtime is `~10–12 min` per `N = 200` run (including null control & counterfactual swap) at `--batch-size 50`.
+- **Hardware:** Single **NVIDIA DGX Spark (GB10, 128 GB unified memory, `aarch64`)**. Peak memory is `~15–18 GB` (models are freed sequentially between donor/mid/recipient extraction in `bfloat16`), so all runs fit on a single `24 GB` GPU; with left-padded batched decoding (`--batch-size 50`), runtime is **`~1.5–4 min`** per `N = 200` run (including null control & counterfactual swap).
 - **Software stack:** `Python 3.12.3`, `PyTorch 2.14.1+cu130`, `transformers 5.27.0`, `numpy 2.5.5`, `accelerate 1.16.0`, `safetensors 0.8.0`.
-- **Models (HuggingFace IDs):** `mistralai/Mistral-7B-Instruct-v0.3`, `microsoft/Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`.
+- **Models (HuggingFace IDs):** `mistralai/Mistral-7B-Instruct-v0.3`, `microsoft/Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`, `HuggingFaceTB/SmolLM2-1.7B-Instruct`.
 - **Determinism & precision:** `bfloat16` model weights, `float64` SVD/Procrustes fits, greedy decoding (`do_sample=False`, `max_new_tokens=64`, `enable_thinking=False`, `attn_implementation="sdpa"`), task generation `seed = 42`, anchor construction & `90/10` validation split `rng = 123`.
 
 ```bash
@@ -143,6 +192,20 @@ python3 platos_key_downstream_bench.py \
 
 Replace `--fit-method platos_key_drop_pc1` with `--fit-method ridge` or `--fit-method platos_key` (or `--fit-method platos_key_pca256`) to reproduce the remaining rows of the table.
 
+### 3. Transitive Chaining $A \to B \to C$ Without Running $B$ (`H40`)
+```bash
+# Example: Mistral-7B -> Phi-3.5 (--mid-drop-pc1) -> Qwen3-1.7B (N = 200 + Counterfactual Swap)
+python3 platos_key_downstream_bench.py \
+  --src mistralai/Mistral-7B-Instruct-v0.3 \
+  --mid-model microsoft/Phi-3.5-mini-instruct --mid-layer 16 --mid-drop-pc1 \
+  --tgt Qwen/Qwen3-1.7B \
+  --suite h20_level4 --device cuda --batch-size 50 --chat-wrap \
+  --hidden-bridge 16:1 --two-channel --h31-mode three_var_select \
+  --h32-semantic-fit --fit-method platos_key \
+  --n-tasks 200 --seed 42 --only-l4 --h34-null-control \
+  --json-out out_chain_mistral_phi35_qwen3.json
+```
+
 ---
 
 ## Architectural Takeaway: Domain-Driven Design (DDD), Data Dictionary & Near-Orthogonal Anchors
@@ -157,7 +220,7 @@ The sharp contrast between calibrated binding (`62.5–75.0 %`, counterfactual s
 
 ## Scope & Limitations
 
-- Evaluated on two SentencePiece donor models (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`) mapped into one BPE recipient (`Qwen/Qwen3-1.7B`) on 3-variable arithmetic binding tasks (`N = 200`, single seed `42`).
+- Evaluated across four instruct model families (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`, `HuggingFaceTB/SmolLM2-1.7B-Instruct`) covering a full 3×3 matrix + 4th donor + all 6 ordered triples on 3-variable arithmetic binding (`N = 200`, `seed = 42`). `Phi-3.5` is noticeably noisier as a *recipient* (`53.5 %` within-model) than `Qwen3` or `Mistral`, and the narrow-width chain `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` degrades to `14.5 %`.
 - `Drop-PC1` removes the single leading variance direction of `X_c` (`W = s_rms * (I - v1^T v1) R`); models with multiple massive outlier axes may require general top-$k$ deflation or mild whitening.
 - All experiments were executed on a single **NVIDIA DGX Spark (GB10)** (`bfloat16` weights, `float64` SVD).
 

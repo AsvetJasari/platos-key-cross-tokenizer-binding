@@ -1,0 +1,110 @@
+{
+  "src": "mistralai/Mistral-7B-Instruct-v0.3",
+  "tgt": "Qwen/Qwen3-1.7B",
+  "h24_hidden_bridge": {
+    "L_src": 16,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "fit_method": "platos_key",
+    "h33_last_token_pool": false,
+    "n_tasks": 200,
+    "seed": 42,
+    "h34_null_control": true,
+    "h35_unseen_vars": false,
+    "fit_cos": 0.7654,
+    "val_centered_cos": 0.7234,
+    "src_top1_var": 0.1059,
+    "src_r90": 249,
+    "tgt_top1_var": 0.051842,
+    "tgt_r90": 122,
+    "mid_model": "microsoft/Phi-3.5-mini-instruct",
+    "mid_layer": 16,
+    "mid_drop_pc1": false,
+    "mid_top1_var": 0.998175,
+    "mid_r90": 1,
+    "level4_barrier": {
+      "ok": 151,
+      "total": 200,
+      "rate": 0.755,
+      "wilson_ci95": [
+        0.691,
+        0.8094
+      ],
+      "by_domain": {
+        "signal": [
+          65,
+          67
+        ],
+        "textil": [
+          38,
+          67
+        ],
+        "politik": [
+          48,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          65,
+          67
+        ],
+        "middle": [
+          38,
+          67
+        ],
+        "smallest": [
+          48,
+          66
+        ]
+      }
+    },
+    "level4_barrier_null_ctrl": {
+      "ok": 11,
+      "total": 200,
+      "rate": 0.055,
+      "wilson_ci95": [
+        0.031,
+        0.0958
+      ],
+      "by_domain": {
+        "signal": [
+          0,
+          67
+        ],
+        "textil": [
+          4,
+          67
+        ],
+        "politik": [
+          7,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          0,
+          67
+        ],
+        "middle": [
+          4,
+          67
+        ],
+        "smallest": [
+          7,
+          66
+        ]
+      },
+      "ok_counterfactual_shifted": 112,
+      "shifted_rate": 0.56,
+      "shifted_wilson_ci95": [
+        0.4907,
+        0.627
+      ]
+    }
+  },
+  "elapsed_s": 231.4
+}

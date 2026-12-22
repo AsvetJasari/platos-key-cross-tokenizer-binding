@@ -1,0 +1,105 @@
+{
+  "src": "microsoft/Phi-3.5-mini-instruct",
+  "tgt": "mistralai/Mistral-7B-Instruct-v0.3",
+  "h24_hidden_bridge": {
+    "L_src": 16,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "fit_method": "platos_key",
+    "h33_last_token_pool": false,
+    "n_tasks": 200,
+    "seed": 42,
+    "h34_null_control": true,
+    "h35_unseen_vars": false,
+    "fit_cos": 0.2792,
+    "val_centered_cos": 0.2675,
+    "src_top1_var": 0.998175,
+    "src_r90": 1,
+    "tgt_top1_var": 0.207266,
+    "tgt_r90": 67,
+    "level4_barrier": {
+      "ok": 1,
+      "total": 200,
+      "rate": 0.005,
+      "wilson_ci95": [
+        0.0009,
+        0.0278
+      ],
+      "by_domain": {
+        "signal": [
+          0,
+          67
+        ],
+        "textil": [
+          1,
+          67
+        ],
+        "politik": [
+          0,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          0,
+          67
+        ],
+        "middle": [
+          1,
+          67
+        ],
+        "smallest": [
+          0,
+          66
+        ]
+      }
+    },
+    "level4_barrier_null_ctrl": {
+      "ok": 0,
+      "total": 200,
+      "rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.0188
+      ],
+      "by_domain": {
+        "signal": [
+          0,
+          67
+        ],
+        "textil": [
+          0,
+          67
+        ],
+        "politik": [
+          0,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          0,
+          67
+        ],
+        "middle": [
+          0,
+          67
+        ],
+        "smallest": [
+          0,
+          66
+        ]
+      },
+      "ok_counterfactual_shifted": 0,
+      "shifted_rate": 0.0,
+      "shifted_wilson_ci95": [
+        0.0,
+        0.0188
+      ]
+    }
+  },
+  "elapsed_s": 241.8
+}

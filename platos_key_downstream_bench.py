@@ -356,7 +356,17 @@ def fit_bridge(
         # Stanford HazyResearch/platos-key Eq. 1: float64 thin SVD semi-orthogonal Procrustes + Frobenius RMS scale.
         X64 = X.astype(np.float64)
         Y64 = Y.astype(np.float64)
-        U, _, Vt = np.linalg.svd(X64.T @ Y64, full_matrices=False)
+        M64 = X64.T @ Y64
+        try:
+            U, _, Vt = np.linalg.svd(M64, full_matrices=False)
+        except np.linalg.LinAlgError:
+            # OpenBLAS dgesdd can fail on 4096x4096 matrices with many repeated 0 singular values (n=3488 < d=4096); use cuSOLVER gesvd on GPU or scipy gesvd.
+            if torch.cuda.is_available():
+                Ut, _, Vtt = torch.linalg.svd(torch.from_numpy(M64).to("cuda"), full_matrices=False, driver="gesvd")
+                U, Vt = Ut.cpu().numpy(), Vtt.cpu().numpy()
+            else:
+                from scipy.linalg import svd as scipy_svd
+                U, _, Vt = scipy_svd(M64, full_matrices=False, lapack_driver="gesvd")
         R = U @ Vt
         s_rms = float(np.linalg.norm(Y64) / max(float(np.linalg.norm(X64)), 1e-300))
         W = (s_rms * R).astype(np.float32)
@@ -1089,6 +1099,9 @@ def main() -> None:
     parser.add_argument("--only-l4", action="store_true", help="H34: Evaluate only level4_barrier (skip level1_text for faster N=200 runs)")
     parser.add_argument("--h34-null-control", action="store_true", help="H34: Also run cyclic-shifted Channel-B counterfactual null control on identical numbers")
     parser.add_argument("--h35-unseen-vars", action="store_true", help="H35: Zero-shot unseen identifier holdout (0%% overlap with anchor vocabulary)")
+    parser.add_argument("--mid-model", default="", help="H40: Optional intermediate model B for transitive chaining A->B->C without running B at inference")
+    parser.add_argument("--mid-layer", type=int, default=16, help="H40: Layer index in intermediate model B (default: 16)")
+    parser.add_argument("--mid-drop-pc1", action="store_true", help="H40: Project out PC1 of intermediate model B before fitting f_AB and f_BC")
     parser.add_argument("--plot-out", type=str, default="", help="Optional PNG path for layer-sweep plot")
     parser.add_argument("--json-out", type=str, default="", help="Optional path to save JSON summary")
     args = parser.parse_args()
@@ -1195,6 +1208,17 @@ def main() -> None:
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
+        H_mid_anc: Optional[np.ndarray] = None
+        if args.mid_model:
+            print(f"[H40] Extracting intermediate model B={args.mid_model} L_mid={args.mid_layer}", flush=True)
+            tok_mid = AutoTokenizer.from_pretrained(args.mid_model)
+            m_mid = AutoModelForCausalLM.from_pretrained(args.mid_model, dtype=torch.bfloat16).to(dev)
+            m_mid.eval()
+            H_mid_anc = _extract_last_hidden_batched(m_mid, tok_mid, anchor_prompts, args.mid_layer)
+            del m_mid
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
         m_tgt = AutoModelForCausalLM.from_pretrained(args.tgt, dtype=torch.bfloat16, attn_implementation="sdpa").to(dev)
         m_tgt.eval()
         H_tgt_anc = _extract_last_hidden_batched(m_tgt, tok_tgt, anchor_prompts, L_tgt)
@@ -1213,6 +1237,7 @@ def main() -> None:
         mu_tgt = H_tgt_anc.mean(axis=0, keepdims=True)
         mu_tgt_l0 = H_tgt_l0_anc.mean(axis=0, keepdims=True)
         val_centered_cos = 0.0
+        spec_info: Dict[str, object] = {}
         h32_method = "ridge" if args.fit_method == "auto" else args.fit_method
         if args.h32_semantic_fit:
             # Measure true held-out centered cosine (anisotropy removed!)
@@ -1227,20 +1252,71 @@ def main() -> None:
             r90 = int(np.searchsorted(np.cumsum(var_x), 0.90) + 1)
             cond50 = float(sv_x[0] / max(float(sv_x[min(49, len(sv_x) - 1)]), 1e-300))
             cond256 = float(sv_x[0] / max(float(sv_x[min(255, len(sv_x) - 1)]), 1e-300))
+            sv_y = np.linalg.svd(Y_c.astype(np.float64), compute_uv=False)
+            var_y = (sv_y ** 2) / max(float(np.sum(sv_y ** 2)), 1e-300)
+            r90_y = int(np.searchsorted(np.cumsum(var_y), 0.90) + 1)
+            spec_info.update({
+                "src_top1_var": round(float(var_x[0]), 6),
+                "src_r90": r90,
+                "tgt_top1_var": round(float(var_y[0]), 6),
+                "tgt_r90": r90_y,
+            })
             print(f"      [H37-SPEC] L{L_src} X_c={X_c.shape} top1_var={var_x[0]:.4f} top10_var={float(var_x[:10].sum()):.4f} r90={r90} sv1/sv50={cond50:.2f} sv1/sv256={cond256:.2f} top6_sv={[round(float(v), 1) for v in sv_x[:6]]}", flush=True)
-            W_val, _ = fit_bridge(X_c[tr_idx], Y_c[tr_idx], list(range(len(tr_idx))), list(range(len(tr_idx))), h32_method)
-            pred_va = X_c[va_idx] @ W_val
-            num = np.sum(pred_va * Y_c[va_idx], axis=1)
-            den = (np.linalg.norm(pred_va, axis=1) * np.linalg.norm(Y_c[va_idx], axis=1)) + 1e-8
-            val_centered_cos = float(np.mean(num / den))
-            for s_lo, s_hi in slice_bounds:
-                W_s, c_s = fit_bridge(X_c[:, s_lo:s_hi], Y_c, ids_all, ids_all, h32_method)
-                W_l0, _ = fit_bridge(X_c[:, s_lo:s_hi], Y0_c, ids_all, ids_all, h32_method)
-                bridges.append(W_s)
-                bridges_l0.append(W_l0)
-                cos_list.append(c_s)
-            cos_hid = float(np.mean(cos_list))
-            print(f"      [H32] Centered Semantic Bridge ({h32_method}) L{L_src}->L{L_tgt} K={k_slices} train_cCos={cos_hid:.4f}, val_cCos={val_centered_cos:.4f}, tgt_norm={tgt_norm:.2f}", flush=True)
+            print(f"      [H39-TGT-SPEC] L{L_tgt} Y_c={Y_c.shape} top1_var={var_y[0]:.4f} r90={r90_y} top4_sv={[round(float(v), 1) for v in sv_y[:4]]}", flush=True)
+            if H_mid_anc is not None:
+                mu_mid = H_mid_anc.mean(axis=0, keepdims=True)
+                M_c = H_mid_anc - mu_mid
+                sv_m = np.linalg.svd(M_c.astype(np.float64), compute_uv=False)
+                var_m = (sv_m ** 2) / max(float(np.sum(sv_m ** 2)), 1e-300)
+                r90_m = int(np.searchsorted(np.cumsum(var_m), 0.90) + 1)
+                spec_info.update({
+                    "mid_model": args.mid_model,
+                    "mid_layer": args.mid_layer,
+                    "mid_drop_pc1": args.mid_drop_pc1,
+                    "mid_top1_var": round(float(var_m[0]), 6),
+                    "mid_r90": r90_m,
+                })
+                print(f"      [H40-MID-SPEC] L{args.mid_layer} M_c={M_c.shape} top1_var={var_m[0]:.4f} r90={r90_m} drop_pc1={args.mid_drop_pc1}", flush=True)
+                if args.mid_drop_pc1:
+                    _, _, Vhm = np.linalg.svd(M_c.astype(np.float64), full_matrices=False)
+                    vm1 = Vhm[0:1, :]
+                    M64 = M_c.astype(np.float64)
+                    M_c = (M64 - (M64 @ vm1.T) @ vm1).astype(np.float32)
+                mid_bc_method = "platos_key" if h32_method == "platos_key_drop_pc1" else h32_method
+                W_ab_v, _ = fit_bridge(X_c[tr_idx], M_c[tr_idx], list(range(len(tr_idx))), list(range(len(tr_idx))), h32_method)
+                W_bc_v, _ = fit_bridge(M_c[tr_idx], Y_c[tr_idx], list(range(len(tr_idx))), list(range(len(tr_idx))), mid_bc_method)
+                W_val = (W_ab_v.astype(np.float64) @ W_bc_v.astype(np.float64)).astype(np.float32)
+                pred_va = X_c[va_idx] @ W_val
+                num = np.sum(pred_va * Y_c[va_idx], axis=1)
+                den = (np.linalg.norm(pred_va, axis=1) * np.linalg.norm(Y_c[va_idx], axis=1)) + 1e-8
+                val_centered_cos = float(np.mean(num / den))
+                for s_lo, s_hi in slice_bounds:
+                    W_ab, _ = fit_bridge(X_c[:, s_lo:s_hi], M_c, ids_all, ids_all, h32_method)
+                    W_bc, _ = fit_bridge(M_c, Y_c, ids_all, ids_all, mid_bc_method)
+                    W_bc_l0, _ = fit_bridge(M_c, Y0_c, ids_all, ids_all, mid_bc_method)
+                    W_s = (W_ab.astype(np.float64) @ W_bc.astype(np.float64)).astype(np.float32)
+                    W_l0 = (W_ab.astype(np.float64) @ W_bc_l0.astype(np.float64)).astype(np.float32)
+                    pred_tr = X_c[:, s_lo:s_hi] @ W_s
+                    c_s = float(np.mean(np.sum(pred_tr * Y_c, axis=1) / ((np.linalg.norm(pred_tr, axis=1) * np.linalg.norm(Y_c, axis=1)) + 1e-8)))
+                    bridges.append(W_s)
+                    bridges_l0.append(W_l0)
+                    cos_list.append(c_s)
+                cos_hid = float(np.mean(cos_list))
+                print(f"      [H40] Composed Bridge ({h32_method} -> {mid_bc_method}, mid_drop_pc1={args.mid_drop_pc1}) L{L_src}->L{args.mid_layer}->L{L_tgt} train_cCos={cos_hid:.4f}, val_cCos={val_centered_cos:.4f}", flush=True)
+            else:
+                W_val, _ = fit_bridge(X_c[tr_idx], Y_c[tr_idx], list(range(len(tr_idx))), list(range(len(tr_idx))), h32_method)
+                pred_va = X_c[va_idx] @ W_val
+                num = np.sum(pred_va * Y_c[va_idx], axis=1)
+                den = (np.linalg.norm(pred_va, axis=1) * np.linalg.norm(Y_c[va_idx], axis=1)) + 1e-8
+                val_centered_cos = float(np.mean(num / den))
+                for s_lo, s_hi in slice_bounds:
+                    W_s, c_s = fit_bridge(X_c[:, s_lo:s_hi], Y_c, ids_all, ids_all, h32_method)
+                    W_l0, _ = fit_bridge(X_c[:, s_lo:s_hi], Y0_c, ids_all, ids_all, h32_method)
+                    bridges.append(W_s)
+                    bridges_l0.append(W_l0)
+                    cos_list.append(c_s)
+                cos_hid = float(np.mean(cos_list))
+                print(f"      [H32] Centered Semantic Bridge ({h32_method}) L{L_src}->L{L_tgt} K={k_slices} train_cCos={cos_hid:.4f}, val_cCos={val_centered_cos:.4f}, tgt_norm={tgt_norm:.2f}", flush=True)
         else:
             for s_lo, s_hi in slice_bounds:
                 W_s, c_s = fit_bridge(H_src_anc[:, s_lo:s_hi], H_tgt_anc, ids_all, ids_all, "ridge")
@@ -1273,6 +1349,7 @@ def main() -> None:
             "h35_unseen_vars": args.h35_unseen_vars,
             "fit_cos": round(cos_hid, 4),
             "val_centered_cos": round(val_centered_cos, 4),
+            **spec_info,
         }
         gen_max_tok = 64 if args.only_l4 else 96
         passes = [False, True] if (args.h34_null_control and args.two_channel) else [False]
@@ -1283,8 +1360,9 @@ def main() -> None:
                 by_dom: Dict[str, List[int]] = {}
                 by_reg: Dict[str, List[int]] = {}
                 sample_raw: List[str] = []
-                for ti, t in enumerate(valid_tasks):
-                    if args.two_channel:
+                if args.two_channel:
+                    tc_items: List[Tuple[int, Dict[str, object], torch.Tensor, List[Tuple[int, torch.Tensor]]]] = []
+                    for ti, t in enumerate(valid_tasks):
                         ctx_str = str(t["ctx_l1"] if mode == "level1_text" else t["ctx_l4"])
                         raw_ctx = ctx_hidden[(mode, ti)]
                         enc_full = tok_src(ctx_str, return_offsets_mapping=True, add_special_tokens=False)
@@ -1342,37 +1420,70 @@ def main() -> None:
                         q_emb = E_tgt_layer(tok_tgt(str(t[qk]), return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
                         emb_parts.extend([q_emb, suf_emb])
                         full_embeds = torch.cat(emb_parts, dim=1)
+                        tc_items.append((ti, t, full_embeds, inj_spans))
 
-                        def _hook(_mod, _inp, out):
-                            hs = out[0] if isinstance(out, tuple) else out
-                            if hs.shape[1] > 1:
-                                hs = hs.clone()
-                                for sp_idx, sp_t in inj_spans:
-                                    hs[:, sp_idx : sp_idx + sp_t.shape[1], :] = sp_t
-                                return (hs,) + out[1:] if isinstance(out, tuple) else hs
-                            return out
+                    gen_bs = max(1, args.batch_size)
+                    pad_tok_emb = E_tgt_layer(torch.tensor([[pad_id]], device=dev))[0]
+                    old_pad_side = tok_tgt.padding_side
+                    tok_tgt.padding_side = "left"
+                    try:
+                        for b_start in range(0, len(tc_items), gen_bs):
+                            chunk = tc_items[b_start : b_start + gen_bs]
+                            max_len = max(it[2].shape[1] for it in chunk)
+                            bsz = len(chunk)
+                            d_tgt_dim = chunk[0][2].shape[2]
+                            padded = pad_tok_emb.view(1, 1, d_tgt_dim).expand(bsz, max_len, d_tgt_dim).clone()
+                            attn_mask = torch.zeros((bsz, max_len), dtype=torch.long, device=dev)
+                            batch_spans: List[List[Tuple[int, torch.Tensor]]] = []
+                            for bi, (_ti, _t, emb_i, spans_i) in enumerate(chunk):
+                                slen = emb_i.shape[1]
+                                offset = max_len - slen
+                                padded[bi, offset:, :] = emb_i[0]
+                                attn_mask[bi, offset:] = 1
+                                batch_spans.append([(offset + sp_idx, sp_t) for sp_idx, sp_t in spans_i])
 
-                        handle = m_tgt.model.layers[L_tgt - 1].register_forward_hook(_hook) if L_tgt > 0 else None
-                        try:
-                            with torch.no_grad():
-                                gen = m_tgt.generate(inputs_embeds=full_embeds, max_new_tokens=gen_max_tok, do_sample=False, pad_token_id=pad_id)
-                        finally:
-                            if handle is not None:
-                                handle.remove()
-                        ans = tok_tgt.decode(gen[0], skip_special_tokens=True)
-                        if len(sample_raw) < 5:
-                            sample_raw.append(ans)
-                        dom_k = str(t["domain"])
-                        reg_k = str(t.get("distractor_regime", "fixed"))
-                        by_dom.setdefault(dom_k, [0, 0])[1] += 1
-                        by_reg.setdefault(reg_k, [0, 0])[1] += 1
-                        if match_number(ans, str(t["ans"])):
-                            ok_m += 1
-                            by_dom[dom_k][0] += 1
-                            by_reg[reg_k][0] += 1
-                        if is_null and "shifted_ans" in t and match_number(ans, str(t["shifted_ans"])):
-                            ok_shifted += 1
-                        continue
+                            def _hook_batched(_mod, _inp, out):
+                                hs = out[0] if isinstance(out, tuple) else out
+                                if hs.shape[1] > 1:
+                                    hs = hs.clone()
+                                    for bi, b_sp in enumerate(batch_spans):
+                                        for sp_idx, sp_t in b_sp:
+                                            hs[bi, sp_idx : sp_idx + sp_t.shape[1], :] = sp_t[0]
+                                    return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                                return out
+
+                            handle = m_tgt.model.layers[L_tgt - 1].register_forward_hook(_hook_batched) if L_tgt > 0 else None
+                            try:
+                                with torch.no_grad():
+                                    gen = m_tgt.generate(
+                                        inputs_embeds=padded,
+                                        attention_mask=attn_mask,
+                                        max_new_tokens=gen_max_tok,
+                                        do_sample=False,
+                                        pad_token_id=pad_id,
+                                    )
+                            finally:
+                                if handle is not None:
+                                    handle.remove()
+
+                            for bi, (_ti, t, _emb_i, _spans_i) in enumerate(chunk):
+                                ans = tok_tgt.decode(gen[bi], skip_special_tokens=True)
+                                if len(sample_raw) < 5:
+                                    sample_raw.append(ans)
+                                dom_k = str(t["domain"])
+                                reg_k = str(t.get("distractor_regime", "fixed"))
+                                by_dom.setdefault(dom_k, [0, 0])[1] += 1
+                                by_reg.setdefault(reg_k, [0, 0])[1] += 1
+                                if match_number(ans, str(t["ans"])):
+                                    ok_m += 1
+                                    by_dom[dom_k][0] += 1
+                                    by_reg[reg_k][0] += 1
+                                if is_null and "shifted_ans" in t and match_number(ans, str(t["shifted_ans"])):
+                                    ok_shifted += 1
+                    finally:
+                        tok_tgt.padding_side = old_pad_side
+                else:
+                  for ti, t in enumerate(valid_tasks):
 
                     raw_ctx = ctx_hidden[(mode, ti)]
                     h_ctx = raw_ctx @ bridges[0]

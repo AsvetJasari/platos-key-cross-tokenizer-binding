@@ -1,0 +1,105 @@
+{
+  "src": "Qwen/Qwen3-1.7B",
+  "tgt": "microsoft/Phi-3.5-mini-instruct",
+  "h24_hidden_bridge": {
+    "L_src": 16,
+    "L_tgt": 1,
+    "K": 1,
+    "two_channel": true,
+    "h31_mode": "three_var_select",
+    "h32_semantic_fit": true,
+    "fit_method": "platos_key_drop_pc1",
+    "h33_last_token_pool": false,
+    "n_tasks": 200,
+    "seed": 42,
+    "h34_null_control": true,
+    "h35_unseen_vars": false,
+    "fit_cos": 0.6722,
+    "val_centered_cos": 0.637,
+    "src_top1_var": 0.99773,
+    "src_r90": 1,
+    "tgt_top1_var": 0.065331,
+    "tgt_r90": 60,
+    "level4_barrier": {
+      "ok": 54,
+      "total": 200,
+      "rate": 0.27,
+      "wilson_ci95": [
+        0.2132,
+        0.3354
+      ],
+      "by_domain": {
+        "signal": [
+          33,
+          67
+        ],
+        "textil": [
+          7,
+          67
+        ],
+        "politik": [
+          14,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          33,
+          67
+        ],
+        "middle": [
+          7,
+          67
+        ],
+        "smallest": [
+          14,
+          66
+        ]
+      }
+    },
+    "level4_barrier_null_ctrl": {
+      "ok": 18,
+      "total": 200,
+      "rate": 0.09,
+      "wilson_ci95": [
+        0.0577,
+        0.1378
+      ],
+      "by_domain": {
+        "signal": [
+          0,
+          67
+        ],
+        "textil": [
+          12,
+          67
+        ],
+        "politik": [
+          6,
+          66
+        ]
+      },
+      "by_distractor_regime": {
+        "largest": [
+          0,
+          67
+        ],
+        "middle": [
+          12,
+          67
+        ],
+        "smallest": [
+          6,
+          66
+        ]
+      },
+      "ok_counterfactual_shifted": 17,
+      "shifted_rate": 0.085,
+      "shifted_wilson_ci95": [
+        0.0537,
+        0.1319
+      ]
+    }
+  },
+  "elapsed_s": 138.0
+}

@@ -6,7 +6,7 @@
   <img src="assets/summary_h31_h38.png" width="98%" alt="Cross-Tokenizer-Variablenbindung und Phi-3.5 Rank-1-Ausreißer-Spike (H31b–H38)" />
 </p>
 
-Unabhängige empirische Folgestudie (`28.11.–21.12.2026`; Falsifikationsreihe `H1`–`H38`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+Unabhängige empirische Folgestudie (`28.11.–22.12.2026`; Falsifikationsreihe `H1`–`H40`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
 
 Ausgehend von der Frage, wie weit sich gradientenfreier Hidden-State-Transfer *über einzelnen Faktenabruf hinaus* auf strukturierte Rechenaufgaben anwenden lässt, prüft dieses Repository **Cross-Tokenizer-Multi-Variable-Binding** (`SentencePiece L16 → BPE L1`) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`) — im direkten Vergleich zwischen zentrierter Ridge-Regression und Stanfords exakter **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$).
 
@@ -33,6 +33,7 @@ Wenn man das tatsächlich misst, passieren vier konkrete mechanische Dinge:
 2. **Starre Rotation (`PlatosKey` $s_{\text{rms}}$) schlägt Ridge bei wohlkonditionierter Geometrie (`H36`):** Auf `Mistral-7B-Instruct-v0.3 (L16) → Qwen3-1.7B (L1)` (`SentencePiece → BPE`) erreicht Stanfords unverändertes **`PlatosKey`** (`s_rms`, `float64`) **`75,0 %`** (`150/200`) Trefferquote, **`1,5 %`** (`3/200`) zyklisch verschobene Null-Kontrolle und **`76,5 %`** (`153/200`) kausalen Counterfactual-Swap — und übertrifft zentriertes Ridge (`68,5 %` / Swap `51,0 %`) trotz niedrigerem `val_cCos` (`0,7318` vs. `0,9342`).
 3. **Chirurgische Rank-1-Deflation rettet `Phi-3.5` von `2,0 %` auf `62,5 %` (`H37` + `H38`):** Rohes `PlatosKey` kollabiert auf `Phi-3.5-mini-instruct → Qwen3-1.7B` (`2,0 %` auf `L16`, `0/20` über `L8/L10/L12` und `0/20` mit `PCAProcrustes(256)`). Die Spektrum-Diagnose lokalisiert eine einzelne Ausreißer-Achse (`PC1`: `99,82 %` Varianz, $\sigma_1 = 60.835{,}7$ vs. $\sigma_2 = 664{,}4$, Faktor `91,6×`; `r90 = 1` vs. `Mistral-7B` `r90 = 249` — direkter Bezug zu `OutlierRowsError` in `HazyResearch/platos-key/src/platos_key/maps.py`). Das Herausprojizieren von **nur `PC1`** ($X_{\text{defl}} = X_c(I - v_1^T v_1)$) vor unverändertem `PlatosKey` hebt `Phi-3.5 → Qwen3` auf **`62,5 %`** (`+60,5 pp`), senkt die Null-Kontrolle auf **`1,0 %`** und steigert den Counterfactual-Swap auf **`67,0 %`** (`+62,0 pp`).
 4. **Methoden-invariante Zero-Shot-Grenze (`H35` / `H36b` / `H38b`):** Auf 9 komplett ungesehenen Bezeichnern aus 3 neuen Domänen (`0 %` Wort- und Teilwort-Überlappung zu den `3.488` Ankern, identische Zahlen/Permutationen via `seed = 42`) fallen **alle** Methoden und **beide** Modelle auf **`4,0–8,0 %`** zurück.
+5. **4-Familien-Allgemeinheit des Rank-1-Ausreißers, Zwei-Wege-Symmetrie & Transitives Chaining (`H39`–`H40`):** Über **4 Instruct-Familien** (`Mistral-7B`, `Phi-3.5-mini`, `Qwen3-1.7B`, `SmolLM2-1.7B`) zeigen **3 von 4** (`Phi-3.5` `99,82 %`, `Qwen3` `99,77 %`, `SmolLM2` `99,87 %`) exakt denselben `r90 = 1`-`PC1`-Spike in `L16` — selbst **innerhalb desselben Modells** (`Qwen3 → Qwen3`: `5,0 % → 63,5 %`) — und springen mit `Drop-PC1` um **`+46` bis `+80 pp`** (`SmolLM2 → Qwen3`: `3,5 % → 83,5 %` = `131,5 %` Retention; Rückrichtung `Qwen3 → Mistral`: `0,0 % → 75,5 %` = `114,4 %` Retention). Analytisches Chaining $f_{BC} \circ f_{AB}$ ohne Ausführung von $B$ behält **`96,7–122,2 %`** auf **5 von 6** Tripeln (saubere Falsifikation beim Engpass `Mistral 4096 → Qwen3 2048 → Phi-3.5 3072`: `14,5 %`).
 
 ---
 
@@ -47,6 +48,8 @@ Die Kennungen `H31b`–`H38` sind fortlaufende Falsifikations-Hypothesen aus dem
 - **`H36`** — Direktvergleich mit Stanfords exaktem `PlatosKey` ($s_{\text{rms}}$, `float64`) auf `H34` (`H36a`) und `H35` (`H36b`).
 - **`H37`** — Schicht-Sweep (`L8`, `L10`, `L12`, `L16`), `PCAProcrustes(rank=256)` und Singulärwert-Diagnose für den `Phi-3.5`-Kollaps.
 - **`H38`** — Chirurgische 1-Dimensions-Deflation (`Drop-PC1`) vor unverändertem `PlatosKey` ($s_{\text{rms}}$) auf `H34` (`H38a`) und `H35` (`H38b`).
+- **`H39`** — Volle 3×3-Retention-Matrix (`Mistral-7B`, `Phi-3.5-mini`, `Qwen3-1.7B`, inkl. Rückrichtung `BPE → SentencePiece`) plus 4. Instruct-Familie `SmolLM2-1.7B-Instruct` (`results/h39_h40/`).
+- **`H40`** — Transitives Chaining $f_{BC} \circ f_{AB}$ (`--mid-model` / `--mid-drop-pc1`) über alle 6 geordneten Tripel ohne Ausführung von Modell $B$ (`results/h39_h40/`).
 
 ---
 
@@ -80,6 +83,19 @@ Alle Modelle liefen in `bfloat16` (`enable_thinking=False`, `attn_implementation
 
 ---
 
+## Erweiterung (`H39`–`H40`): 4-Familien-Retention-Matrix & Transitives Chaining (`N = 200`, `seed = 42`)
+
+<p align="center">
+  <img src="assets/h39_h40_matrix_and_chaining.png" width="98%" alt="4-Familien Rank-1-Deflation, Retention-Matrix (H39) und Transitives Chaining A->B->C (H40)" />
+</p>
+
+Direkt analog zu **Figure 7** (Retention gegen Within-Model) und **Abschnitt 4.2 / Tabelle 5** (Multi-Hop-Chaining ohne Ausführung von $B$) aus *Plato's Key* liegen alle 20 Roh-JSONs unter [`results/h39_h40/`](results/h39_h40/):
+
+- **`H39` (4-Familien-Allgemeinheit & Zwei-Wege-Symmetrie):** `SmolLM2 → Qwen3` springt von **`3,5 %` auf `83,5 %`** (`131,5 %` Retention, Null `0,5 %`, Swap `68,0 %`), die Rückrichtung `Qwen3 → Mistral` (`BPE → SentencePiece`) von **`0,0 %` auf `75,5 %`** (`114,4 %` Retention, Swap-Retention `103,2 %` vs. `Mistral → Mistral` `66,0 %` / Swap `31,5 %`), `Phi-3.5 → Mistral` von **`0,5 %` auf `69,5 %`** (`105,3 %` Retention) — und selbst Within-Model bricht ohne `Drop-PC1` ein (`Qwen3 → Qwen3`: `5,0 % → 63,5 %`, `Phi-3.5 → Phi-3.5`: `7,5 % → 53,5 %`). Als Empfänger hat `Phi-3.5` ein sauberes `L1`-Spektrum (`r90 = 60`), aber eine niedrigere Gesamt-Obergrenze (`Mistral → Phi-3.5`: `39,0 %` = `72,9 %` Retention; `Qwen3 → Phi-3.5`: `27,0 %` = `50,5 %` Retention).
+- **`H40` (alle 6 Tripel $A \to B \to C$ ohne $B$):** **5 von 6 Tripeln** halten **`96,7–122,2 %`** der direkten $A \to C$-Leistung (`Phi-3.5 → Mistral → Qwen3`: `67,5 %` = `108,0 %`; `Qwen3 → Phi-3.5 → Mistral`: `75,0 %` = `99,3 %`; `Phi-3.5 → Qwen3 → Mistral`: `67,5 %` = `97,1 %`; `Mistral → Phi-3.5 (--mid-drop-pc1) → Qwen3`: `72,5 %`, Swap **`70,5 %` = `+14,5 pp`** ggü. roh `56,0 %`). Nur das schmale Engpass-Tripel `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` fällt als saubere Falsifikation auf **`14,5 %`** (`37,2 %` von direkt `39,0 %`).
+
+---
+
 ## Aufgaben- & Kausalkontroll-Design
 
 Um Positions- und Größenheuristiken auszuschließen (die bei 2-Variablen-Aufgaben in `H30` noch `90–95 %` vortäuschten, ohne Variablennamen zu lesen), enthält jede der `N = 200` Aufgaben **drei Variablen mit einer numerischen Ablenkung** über 3 Domänen (`signal`, `textil`, `politik`) mit randomisierter Reihenfolge und balancierten Distraktor-Regimes (`largest = 67`, `middle = 67`, `smallest = 66`):
@@ -94,9 +110,9 @@ Um Positions- und Größenheuristiken auszuschließen (die bei 2-Variablen-Aufga
 ## Reproduktion
 
 **Getestete Umgebung & Checkpoints**
-- **Hardware:** Einzelner **NVIDIA DGX Spark (GB10, 128 GB Unified Memory, `aarch64`)**. Speicherbedarf ca. `18–22 GB` VRAM (`Mistral-7B` + `Qwen3-1.7B` in `bfloat16`) — läuft somit auch auf einer einzelnen `24 GB`-GPU; Laufzeit ca. `10–12 min` pro `N = 200`-Lauf (inkl. Null-Kontrolle & Counterfactual-Swap) bei `--batch-size 50`.
+- **Hardware:** Einzelner **NVIDIA DGX Spark (GB10, 128 GB Unified Memory, `aarch64`)**. Speicherbedarf ca. `15–18 GB` VRAM (Modelle werden sequenziell freigegeben) — läuft somit auf jeder einzelnen `24 GB`-GPU; Laufzeit mit gebatchtem Decoding (`--batch-size 50`) ca. **`1,5–4 min`** pro `N = 200`-Lauf (inkl. Null-Kontrolle & Counterfactual-Swap).
 - **Software-Stack:** `Python 3.12.3`, `PyTorch 2.14.1+cu130`, `transformers 5.27.0`, `numpy 2.5.5`, `accelerate 1.16.0`, `safetensors 0.8.0`.
-- **Modelle (HuggingFace-IDs):** `mistralai/Mistral-7B-Instruct-v0.3`, `microsoft/Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`.
+- **Modelle (HuggingFace-IDs):** `mistralai/Mistral-7B-Instruct-v0.3`, `microsoft/Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`, `HuggingFaceTB/SmolLM2-1.7B-Instruct`.
 - **Determinismus & Präzision:** Modellgewichte in `bfloat16`, SVD/Procrustes in `float64`, deterministisches Greedy-Decoding (`do_sample=False`, `max_new_tokens=64`, `enable_thinking=False`, `attn_implementation="sdpa"`), Aufgaben-Generator `seed = 42`, Anker-Erzeugung & `90/10`-Split `rng = 123`.
 
 ```bash
@@ -124,7 +140,7 @@ python3 platos_key_downstream_bench.py \
   --json-out out_phi35_drop_pc1_calibrated.json
 ```
 
-*(Für Zero-Shot Unseen `--h35-unseen-vars` anhängen; für die weiteren Tabellenzeilen `--fit-method` auf `ridge`, `platos_key` oder `platos_key_pca256` setzen.)*
+*(Für Zero-Shot Unseen `--h35-unseen-vars` anhängen; für Transitives Chaining `--mid-model <HF-ID> --mid-layer 16 [--mid-drop-pc1]`; für die weiteren Tabellenzeilen `--fit-method` auf `ridge`, `platos_key` oder `platos_key_pca256` setzen.)*
 
 ---
 
@@ -140,7 +156,7 @@ Der scharfe Kontrast zwischen kalibrierter Bindung (`62,5–75,0 %`, Counterfact
 
 ## Grenzen & Einordnung
 
-- Vermessen auf zwei SentencePiece-Spendermodellen (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`) in einen BPE-Empfänger (`Qwen/Qwen3-1.7B`) auf 3-Variablen-Subtraktionsaufgaben (`N = 200`, `seed = 42`).
+- Vermessen über vier Instruct-Modellfamilien (`Mistral-7B-Instruct-v0.3`, `Phi-3.5-mini-instruct`, `Qwen/Qwen3-1.7B`, `HuggingFaceTB/SmolLM2-1.7B-Instruct`) auf einer vollen 3×3-Matrix + 4. Spender + allen 6 geordneten Tripeln (`N = 200`, `seed = 42`). `Phi-3.5` ist als Empfänger störanfälliger (`53,5 %` Within-Model), und die schmale Engpass-Kette `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` fällt auf `14,5 %`.
 - `Drop-PC1` entfernt die führende einzelne Varianzrichtung von `X_c` (`W = s_rms * (I - v1^T v1) R`); Modelle mit mehreren massiven Ausreißer-Achsen erfordern ggf. allgemeine Top-$k$-Deflation oder leichtes Whitening.
 - Alle Läufe erfolgten auf einem einzelnen **NVIDIA DGX Spark (GB10)** (`bfloat16`-Gewichte, `float64`-SVD).
 
