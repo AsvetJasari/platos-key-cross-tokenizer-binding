@@ -1,0 +1,364 @@
+{
+  "benchmark": "Stanford_Official_8800_Wikidata_Facts_Check",
+  "source_repo": "HazyResearch/platos-key",
+  "max_facts": 8800,
+  "max_test_pairs": 300,
+  "seed": 42,
+  "models": {
+    "mistral_7b_base": {
+      "hf_id": "mistralai/Mistral-7B-v0.3",
+      "L_d": 13,
+      "L_r": 9,
+      "bs": 64,
+      "train_recall": 0.711,
+      "test_recall": 0.7057,
+      "n_train_recalled": 4372,
+      "n_test_recalled": 935,
+      "spec_donor": {
+        "top1_var": 0.069086,
+        "r90": 781,
+        "s1_over_s2": 1.075
+      },
+      "spec_recip": {
+        "top1_var": 0.055149,
+        "r90": 957,
+        "s1_over_s2": 1.101
+      },
+      "stanford_check_donor": {
+        "name": "mistral_7b_base_L13",
+        "n": 4372,
+        "max_over_median_norm": 1.273527500572551,
+        "max_row_share": 0.0003675158349752144,
+        "n_flagged": 0
+      },
+      "stanford_check_recip": {
+        "name": "mistral_7b_base_L9",
+        "n": 4372,
+        "max_over_median_norm": 1.3497475255258022,
+        "max_row_share": 0.00041132948092336975,
+        "n_flagged": 0
+      }
+    },
+    "phi35_mini": {
+      "hf_id": "microsoft/Phi-3.5-mini-instruct",
+      "L_d": 13,
+      "L_r": 9,
+      "bs": 64,
+      "train_recall": 0.5822,
+      "test_recall": 0.5902,
+      "n_train_recalled": 3580,
+      "n_test_recalled": 782,
+      "spec_donor": {
+        "top1_var": 0.061088,
+        "r90": 798,
+        "s1_over_s2": 1.019
+      },
+      "spec_recip": {
+        "top1_var": 0.057345,
+        "r90": 995,
+        "s1_over_s2": 1.2
+      },
+      "stanford_check_donor": {
+        "name": "phi35_mini_L13",
+        "n": 3580,
+        "max_over_median_norm": 1.5298415012947844,
+        "max_row_share": 0.0006275903547963254,
+        "n_flagged": 0
+      },
+      "stanford_check_recip": {
+        "name": "phi35_mini_L9",
+        "n": 3580,
+        "max_over_median_norm": 1.4455538530512004,
+        "max_row_share": 0.0005695788652174305,
+        "n_flagged": 0
+      }
+    },
+    "olmoe_1b_7b": {
+      "hf_id": "allenai/OLMoE-1B-7B-0125-Instruct",
+      "L_d": 7,
+      "L_r": 5,
+      "bs": 64,
+      "train_recall": 0.5378,
+      "test_recall": 0.5306,
+      "n_train_recalled": 3307,
+      "n_test_recalled": 703,
+      "spec_donor": {
+        "top1_var": 0.036886,
+        "r90": 796,
+        "s1_over_s2": 1.124
+      },
+      "spec_recip": {
+        "top1_var": 0.030451,
+        "r90": 870,
+        "s1_over_s2": 1.081
+      },
+      "stanford_check_donor": {
+        "name": "olmoe_1b_7b_L7",
+        "n": 3307,
+        "max_over_median_norm": 1.9137578753088218,
+        "max_row_share": 0.0010515494270694557,
+        "n_flagged": 0
+      },
+      "stanford_check_recip": {
+        "name": "olmoe_1b_7b_L5",
+        "n": 3307,
+        "max_over_median_norm": 2.17298539634962,
+        "max_row_share": 0.0013405067582283792,
+        "n_flagged": 0
+      }
+    },
+    "falcon_mamba_7b": {
+      "hf_id": "tiiuae/falcon-mamba-7b-instruct",
+      "L_d": 27,
+      "L_r": 18,
+      "bs": 64,
+      "train_recall": 0.6738,
+      "test_recall": 0.686,
+      "n_train_recalled": 4143,
+      "n_test_recalled": 909,
+      "spec_donor": {
+        "top1_var": 0.048588,
+        "r90": 999,
+        "s1_over_s2": 1.169
+      },
+      "spec_recip": {
+        "top1_var": 0.040078,
+        "r90": 1082,
+        "s1_over_s2": 1.242
+      },
+      "stanford_check_donor": {
+        "name": "falcon_mamba_7b_L27",
+        "n": 4143,
+        "max_over_median_norm": 1.6611049943916532,
+        "max_row_share": 0.000640326291035805,
+        "n_flagged": 0
+      },
+      "stanford_check_recip": {
+        "name": "falcon_mamba_7b_L18",
+        "n": 4143,
+        "max_over_median_norm": 2.2435678712682106,
+        "max_row_share": 0.0011284090741242524,
+        "n_flagged": 0
+      }
+    }
+  },
+  "pairs": {
+    "mistral_7b_base_to_mistral_7b_base": {
+      "donor": "mistral_7b_base",
+      "recipient": "mistral_7b_base",
+      "L_d": 9,
+      "L_r": 9,
+      "n_train_both": 3185,
+      "n_test_pairs": 300,
+      "within_model_acc": 0.42,
+      "old_answer_rate": 0.15
+    },
+    "phi35_mini_to_mistral_7b_base": {
+      "donor": "phi35_mini",
+      "recipient": "mistral_7b_base",
+      "L_d": 13,
+      "L_r": 9,
+      "n_train_both": 2632,
+      "n_test_pairs": 300,
+      "raw_platos_key_acc": 0.29,
+      "raw_old": 0.1733,
+      "stanford_drop_rows": {
+        "status": "ok",
+        "n_dropped": 0,
+        "acc": 0.29,
+        "old": 0.1733
+      },
+      "drop_pc1_acc": 0.2567,
+      "drop_pc1_old": 0.1633,
+      "shuffled_ctrl_acc": 0.0067,
+      "within_model_acc": 0.42,
+      "retention_best_over_within": 0.6905,
+      "unseen_answer_acc": 0.1447,
+      "n_unseen_answers": 76
+    },
+    "olmoe_1b_7b_to_mistral_7b_base": {
+      "donor": "olmoe_1b_7b",
+      "recipient": "mistral_7b_base",
+      "L_d": 7,
+      "L_r": 9,
+      "n_train_both": 2503,
+      "n_test_pairs": 300,
+      "raw_platos_key_acc": 0.3233,
+      "raw_old": 0.1833,
+      "stanford_drop_rows": {
+        "status": "ok",
+        "n_dropped": 0,
+        "acc": 0.3233,
+        "old": 0.1833
+      },
+      "drop_pc1_acc": 0.2933,
+      "drop_pc1_old": 0.19,
+      "shuffled_ctrl_acc": 0.0167,
+      "within_model_acc": 0.42,
+      "retention_best_over_within": 0.7698,
+      "unseen_answer_acc": 0.1667,
+      "n_unseen_answers": 84
+    },
+    "falcon_mamba_7b_to_mistral_7b_base": {
+      "donor": "falcon_mamba_7b",
+      "recipient": "mistral_7b_base",
+      "L_d": 27,
+      "L_r": 9,
+      "n_train_both": 2872,
+      "n_test_pairs": 300,
+      "raw_platos_key_acc": 0.2933,
+      "raw_old": 0.2,
+      "stanford_drop_rows": {
+        "status": "ok",
+        "n_dropped": 0,
+        "acc": 0.2933,
+        "old": 0.2
+      },
+      "drop_pc1_acc": 0.2667,
+      "drop_pc1_old": 0.2633,
+      "shuffled_ctrl_acc": 0.01,
+      "within_model_acc": 0.42,
+      "retention_best_over_within": 0.6983,
+      "unseen_answer_acc": 0.1519,
+      "n_unseen_answers": 79
+    },
+    "falcon_mamba_7b_to_falcon_mamba_7b": {
+      "donor": "falcon_mamba_7b",
+      "recipient": "falcon_mamba_7b",
+      "L_d": 18,
+      "L_r": 18,
+      "n_train_both": 3049,
+      "n_test_pairs": 300,
+      "within_model_acc": 0.6533,
+      "old_answer_rate": 0.1033
+    },
+    "mistral_7b_base_to_falcon_mamba_7b": {
+      "donor": "mistral_7b_base",
+      "recipient": "falcon_mamba_7b",
+      "L_d": 13,
+      "L_r": 18,
+      "n_train_both": 2872,
+      "n_test_pairs": 300,
+      "raw_platos_key_acc": 0.4833,
+      "raw_old": 0.0667,
+      "stanford_drop_rows": {
+        "status": "ok",
+        "n_dropped": 0,
+        "acc": 0.4833,
+        "old": 0.0667
+      },
+      "drop_pc1_acc": 0.5,
+      "drop_pc1_old": 0.07,
+      "shuffled_ctrl_acc": 0.01,
+      "within_model_acc": 0.6533,
+      "retention_best_over_within": 0.7653,
+      "unseen_answer_acc": 0.3671,
+      "n_unseen_answers": 79
+    },
+    "olmoe_1b_7b_to_olmoe_1b_7b": {
+      "donor": "olmoe_1b_7b",
+      "recipient": "olmoe_1b_7b",
+      "L_d": 5,
+      "L_r": 5,
+      "n_train_both": 2651,
+      "n_test_pairs": 300,
+      "within_model_acc": 0.6267,
+      "old_answer_rate": 0.0833
+    },
+    "mistral_7b_base_to_olmoe_1b_7b": {
+      "donor": "mistral_7b_base",
+      "recipient": "olmoe_1b_7b",
+      "L_d": 13,
+      "L_r": 5,
+      "n_train_both": 2503,
+      "n_test_pairs": 300,
+      "raw_platos_key_acc": 0.2933,
+      "raw_old": 0.02,
+      "stanford_drop_rows": {
+        "status": "ok",
+        "n_dropped": 0,
+        "acc": 0.2933,
+        "old": 0.02
+      },
+      "drop_pc1_acc": 0.3,
+      "drop_pc1_old": 0.02,
+      "shuffled_ctrl_acc": 0.0067,
+      "within_model_acc": 0.6267,
+      "retention_best_over_within": 0.4787,
+      "unseen_answer_acc": 0.1786,
+      "n_unseen_answers": 84
+    },
+    "phi35_mini_to_phi35_mini": {
+      "donor": "phi35_mini",
+      "recipient": "phi35_mini",
+      "L_d": 9,
+      "L_r": 9,
+      "n_train_both": 2762,
+      "n_test_pairs": 300,
+      "within_model_acc": 0.55,
+      "old_answer_rate": 0.0567
+    },
+    "mistral_7b_base_to_phi35_mini": {
+      "donor": "mistral_7b_base",
+      "recipient": "phi35_mini",
+      "L_d": 13,
+      "L_r": 9,
+      "n_train_both": 2632,
+      "n_test_pairs": 300,
+      "raw_platos_key_acc": 0.3633,
+      "raw_old": 0.1,
+      "stanford_drop_rows": {
+        "status": "ok",
+        "n_dropped": 0,
+        "acc": 0.3633,
+        "old": 0.1
+      },
+      "drop_pc1_acc": 0.3633,
+      "drop_pc1_old": 0.0867,
+      "shuffled_ctrl_acc": 0.0067,
+      "within_model_acc": 0.55,
+      "retention_best_over_within": 0.6605,
+      "unseen_answer_acc": 0.2237,
+      "n_unseen_answers": 76
+    }
+  },
+  "missed_fact_recovery": {
+    "phi35_mini_to_mistral_7b_base": {
+      "n_recip_missed_donor_known": 53,
+      "recovery_rate": 0.2075,
+      "shuffled_ctrl_rate": 0.1321,
+      "gain_pp": 7.5
+    },
+    "olmoe_1b_7b_to_mistral_7b_base": {
+      "n_recip_missed_donor_known": 48,
+      "recovery_rate": 0.25,
+      "shuffled_ctrl_rate": 0.1042,
+      "gain_pp": 14.6
+    },
+    "falcon_mamba_7b_to_mistral_7b_base": {
+      "n_recip_missed_donor_known": 85,
+      "recovery_rate": 0.3412,
+      "shuffled_ctrl_rate": 0.1176,
+      "gain_pp": 22.4
+    },
+    "mistral_7b_base_to_falcon_mamba_7b": {
+      "n_recip_missed_donor_known": 111,
+      "recovery_rate": 0.1622,
+      "shuffled_ctrl_rate": 0.045,
+      "gain_pp": 11.7
+    },
+    "mistral_7b_base_to_olmoe_1b_7b": {
+      "n_recip_missed_donor_known": 280,
+      "recovery_rate": 0.1393,
+      "shuffled_ctrl_rate": 0.0679,
+      "gain_pp": 7.1
+    },
+    "mistral_7b_base_to_phi35_mini": {
+      "n_recip_missed_donor_known": 206,
+      "recovery_rate": 0.1796,
+      "shuffled_ctrl_rate": 0.0243,
+      "gain_pp": 15.5
+    }
+  },
+  "elapsed_s": 2670.6
+}

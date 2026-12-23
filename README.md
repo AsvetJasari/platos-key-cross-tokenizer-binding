@@ -6,9 +6,9 @@
   <img src="assets/h47_gpa_shared_space.png" width="98%" alt="One Shared 1536-D GPA Space Across 5 Instruct Models (H47)" />
 </p>
 
-Independent empirical follow-up (`Nov 28 – Dec 23, 2026`; falsification series `H1`–`H56b`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+Independent empirical follow-up (`Nov 28 – Dec 23, 2026`; falsification series `H1`–`H57`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
 
-Tested across **7 open-weight instruct families / 3 architectural paradigms (`1.7B`–`14B`, Dense Transformers + `64`-Expert Sparse MoE + Pure Mamba/SSM with `0` attention layers, `BPE ↔ SentencePiece`)** using Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) under strict causal counterfactual controls (`N = 200`, `seed = 42`).
+Tested across **7 open-weight instruct/base families / 3 architectural paradigms (`1.7B`–`14B`, Dense Transformers + `64`-Expert Sparse MoE + Pure Mamba/SSM with `0` attention layers, `BPE ↔ SentencePiece`)** using Stanford's closed-form **`PlatosKey`** Eq. (1) (semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) on both controlled downstream benchmarks (`H16`–`H56b`) and **Stanford's official `8,800`-fact Wikidata dataset** (`H57`, `HazyResearch/platos-key/data/facts.jsonl`, `seed = 42`).
 
 ---
 
@@ -16,16 +16,22 @@ Tested across **7 open-weight instruct families / 3 architectural paradigms (`1.
 
 | Area in *Plato's Key* | Experiment | Key Measured Result (`N = 200`, `seed = 42`) | Verdict |
 | :--- | :--- | :--- | :---: |
-| **Ref. `[62]` / Instruct LLMs** | **`H37`, `H38`, `H41`, `H44`** | All 4 families (Base & Instruct, `1.7B`–`14B`) emit a `1–3`-neuron **position-0 attention sink** (`PC1` = `95–99.99 %` variance). Ablating `PC1` on `pos 0` kills the live model (`Qwen3: 98 % → 0 %`); ablating it on `pos > 0` is lossless (`98 % → 97–98 %`). One-line **`Drop-PC1`** restores raw `PlatosKey` by **`+46` to `+80 pp`**. | **Root Cause + Fix** |
+| **Ref. `[62]` / Unprefixed `pos 0` Anchors vs. `"Fact: "` Prefix** | **`H37`, `H38`, `H41`, `H44`, `H57`** | On unprefixed fit pools containing `~4 %` `pos 0` 1-token anchors, `1–3`-neuron attention sinks (`PC1` = `95–99.99 %` variance) collapse raw Eq. (1) (`0–7.5 %`); ablating `PC1` on `pos 0` kills the live model (`98 % → 0 %`) while `pos > 0` is lossless (`97–98 %`), and either removing `pos 0` anchors (Stanford's `"Fact: "` prefix, **`H57`**: `r90 = 781–1,082`, `0` outliers across all 4 models) or **`Drop-PC1`** restores transfer (`+46` to `+80 pp`). | **Bounded + Corrected (`v10`)** |
 | **One Shared Space (Sec. 4.2)** | **`H47`** | Aligning all 5 instruct models (`1.7B`–`14B`) into **one `1536-D` GPA hub** (`O(N)` maps): raw GPA **poisons even clean `Mistral`** (`-18 pp`), while **`GPA + Drop-PC1`** converges to `cos = 0.92–0.95` and beats direct pairwise bridges on **5 of 7** cross-model pairs (`75–79.5 %`, Swap up to **`84.0 %`**). | **Corroborated** |
 | **4-Family Matrix, `14B` Scale & Chaining** | **`H39`, `H40`, `H42`** | Bidirectional `BPE ↔ SP` (`Qwen3 → Mistral` `75.5 %`, `SmolLM2 → Qwen3` `83.5 %`), `8×` scale (`Qwen3-14B → 1.7B` `73.0 %`, `14B → Mistral` `68.0 %`), and transitive chaining $A \to B \to C$ without running $B$ (`96.7–122.2 %` on **5/6** triples). | **Corroborated** |
 | **Beyond 1-Hop Recall (p. 8)** | **`H43`, `H46`** | Causal transfer of discrete operators (`+`/`-`/`max`: `80.5–99.0 %` swap) and **true 2-hop composition** `t = OP1(x, y); result = OP2(t, z)` (`107.9–120.7 %` within-recipient retention; independent Hop-1, Hop-2, and Dual-Hop swaps with **`0.0 %`** old-answer leakage on 4/5 pairs). | **Corroborated** |
 | **Non-English Prompts (p. 8)** | **`H45`** | Pure **`EN-only` fit (`0 %` German anchors)** transfers strictly non-cognate German operators (`zusammenzählen`, `abziehen`, `größte Zahl`) into English recipients (`Qwen3 → Mistral`: **`75.5 %`**, Swap **`75.5 %`**, old **`0.0 %`**). Small held-out bilingual dictionaries degrade (`3–27.5 %`). | **Corroborated** |
 | **Why < 100 % & Multi-Hop Latent Channel (p. 8)** | **`H49a`, `H49b`** | Rotation-invariant parallax (`Kruskal Stress-1 = 0.098–0.212`, `Ridge` still leaves `41–45 %` nonlinear L2 error); **`55.6–75.5 %`** of remaining `H34` errors are native receiver failures (only `5.5–14.5 %` pure bridge loss). While a **10-hop linear matrix ring** survives (`89.5 % → 88.7 %` 1-NN, `86 % → 73 %` H34), passing through **real nonlinear transformer layers (`L1..L16`)** collapses analog states in 3 hops (`1-NN: 82.3 % → 21.8 %`, `H34: 60 % → 17 %`), whereas **discrete regeneration** in the GPA hub locks drift at **`0.0 pp`** (`1-NN: 88.7 %`, `H34: 48.0 %`). | **Bounded + Fix** |
-| **Beyond Dense Transformers: Pure SSM & Sparse MoE (p. 5/8)** | **`H52`** | **Pure Mamba/SSM** (`Falcon-Mamba-7B-Instruct`, `64` SSM layers, **`0` Softmax attention**) has **`0/64` `r90 = 1` layers** (`L32 top1 = 12.4 %`) and transfers **raw** into frozen Transformers (`Qwen3`: **`75.5 %`** raw → **`82.5 %`** `+Drop-PC1`, Swap `71.5 %`; `Mistral`: **`71.5 %`** raw). **`64`-Expert Sparse MoE** (`OLMoE-1B-7B`, Softmax attention) exhibits `13/16` `r90 = 1` layers (`99.9 %`) and jumps from `5.5 % / 0.0 %` raw to **`74.5 % / 61.5 %`** with `Drop-PC1`. | **Architecture-Independent** |
+| **Beyond Dense Transformers: Official Stanford `8,800`-Fact Benchmark (`Mamba` & `OLMoE`)** | **`H52`, `H57`** | Directly on **Stanford's official `8,800`-fact Wikidata benchmark (`H57`, `"Fact: "` prefix, `0` plaintext target words, `n = 300` pairs)**: **Pure Mamba/SSM (`Falcon-Mamba-7B`, `0` attention) ↔ `Mistral-7B-v0.3`** reaches **`29.3 %`** (`69.8 %` retention, Shuffled `1.0 %`, Missed-Fact recovery **`34.1 %`** vs. `11.8 %`) and in reverse **`Mistral → Mamba` `48.3–50.0 %`** (**`76.5 %` retention**, **Unseen Answers `36.7 %`**, Missed-Fact `16.2 %` vs. `4.5 %`). **`64`-Expert Sparse MoE (`OLMoE-1B-7B`) → `Mistral`** reaches **`32.3 %`** (**`77.0 %` retention**, Missed-Fact `25.0 %` vs. `10.4 %`). | **Corroborated (Official Benchmark)** |
 | **Pointer vs. Payload, Convex-Hull Law, Span & Low-Rank Bus (p. 6–8)** | **`H50`, `H51`, `H53`, `H54`** | **Pointer ≠ Payload (`H50`):** Mid entity layer = pointer only (`46.4 %` stored vs. `0 %` blind); late readout (`L34→L26`) carries novel `1`-token words (`57.5 %`, Swap `52.5 %` vs. `0 %` blind) but `0 %` on 2-digit numbers. **Convex-Hull Law (`H51`):** `0 %` exact-name in-domain interpolation holds (`56–79 %`, Swap `65–72 %`); out-of-domain collapses (`3.5–5.5 %`). **Earlier Tokens (`H53`):** Full-Span beats `1`-Token by **`+31–33 pp`** (`L1+L8` hurts). **Low-Rank Bus (`H54`):** `r = 64–256` retains `91–100 %`; PCA denoising peaks at `81.0 %` (`r = 128`) & `60.0 %` 2-hop (`r = 1024`). | **Corroborated + Bounded** |
 | **Abstract Behavioral Schemas & 60-Token Steering Boundary** | **`H55`, `H56`, `H56b`** | Across `4 × 2` indirect behavioral schemas (`0` keyword leaks, `EN` + zero-shot `DE`), **`H55`** shows **`97.9–100.0 %`** cross-model/cross-lingual `1-NN`, **`87.5–89.1 %`** blind `1`-token steering (baseline `12.5 %`), and **`0.980–0.997`** out-of-pattern anomaly AUROC (`Qwen3-14B` & pure SSM `Falcon-Mamba-7B`). Testing free **60-token (2-sentence)** generation in blind `Mistral-7B` (**`H56`/`H56b`**) exposes the single-vector boundary: late `L26` collapses (`0.0–4.2 %`); persistent mid-layer `L16` climbs monotonically to an optimal knee at **`α = 1.0`** (**`44.8 %`** for both donors at `99–100 %` fluency vs. `76.0 %` native ceiling), then hits a sharp **coherence cliff at `α = 1.5`** (`77.1 %` fluency; loops/word fractures), while counterfactual prompt hijacking remains weak (`15.6–25.0 %` vs. `43.8–62.5 %` old-prompt leak). | **Corroborated + Bounded** |
-| **Hard Boundaries & Null Results** | **`H35`, `H40`, `H48`** | Zero-shot unseen identifiers (`0 %` overlap) fail across all methods (`4–8 %`, `H35`); narrow bottleneck `4096 → 2048 → 3072` drops to `14.5 %` (`H40`); dark-memory recovery fails when `n_train = 88 << d = 5120` (`H48`, `0/5`, confirming `n > d` requirement). | **Falsified / Bounded** |
+| **Hard Boundaries & Null Results** | **`H35`, `H40`, `H48`** | Zero-shot unseen identifiers (`0 %` overlap) fail across all methods (`4–8 %`, `H35`); narrow bottleneck `4096 → 2048 → 3072` drops to `14.5 %` (`H40`); dark-memory recovery fails when `n_train = 88 << d = 5120` (`H48`, `0/5`, confirming `n > d` requirement—and recovers at `14–34 %` once `n_train > 2,500` in `H57`). | **Falsified / Bounded** |
+
+> **Methodological Erratum & Independent Audit Update (`v10`, Dec 23, 2026):** An independent external replication on `SmolLM2 → Qwen3` (`99` tasks) confirmed the core binding result (`val_cCos = 0.825`, `Drop-PC1 = 75/99`, Swap `62/99`, `0` old answers) and exposed four real methodological flaws in earlier `H34`–`H54` claims that are explicitly corrected here:
+> 1. **Anchor duplicates in `val_cCos` (`H34`–`H47`):** Only `2,280` of the `3,488` synthetic vocabulary anchors were unique (`48 %` train/val overlap in `val_cCos`; downstream task accuracy is unaffected).
+> 2. **Scope of `Drop-PC1` vs. Stanford's full preprocessing:** `H34`–`H54` used Stanford's **Eq. (1)** without Stanford's preprocessing (`"Fact: "` prefix, deduplication, `drop_outlier_rows`). Dropping the `135` unprefixed `1`-token (`pos 0`) anchors removes the collapse on `SmolLM2 → Qwen3` without `Drop-PC1` (`77/99`, Swap `67/99`), and **`H57`** confirms that under Stanford's `"Fact: "` prefix all four models (`Mistral`, `Phi-3.5`, `OLMoE`, `Falcon-Mamba`) have `r90 = 781–1,082` and `0` outliers, where raw `PlatosKey` works directly and `Drop-PC1` gives no consistent gain (`-3.3` to `+1.7 pp`).
+> 3. **Lexical component in `H34`:** Because `H34` repeats variable names in plaintext in the question, raw donor Layer-0 word embeddings already reach `61–69/99` (vs. `75–77/99` from `L16`), and removing subword overlap drops accuracy to `20/99`. **`H57`** therefore directly tests **Stanford's official `8,800`-fact Wikidata benchmark**, where target answers never appear in the prompt.
+> 4. **Scoped phrasing on `H52` & `H49b`:** `H52` shows `0/64` `r90 = 1` variance layers in `Falcon-Mamba-7B` under our spectral metric (not a general causal proof of a "Softmax artifact"; see `arXiv:2611.08303` for first-token attraction in Mamba under a different measure). The four Lean 4 lemmas in `proofs/PlatosKeyRegeneration.lean` are elementary metric/induction sanity checks whose strict `< Δ/2` ball condition holds for `0 %` of full `1536-D` states (`39.8–68 %` in `8-D`).
 
 ---
 
@@ -196,7 +202,29 @@ To answer why `PlatosKey + Drop-PC1` plateaus around `63–84 %` instead of `100
 
 ---
 
-## Part 5 — Architecture Independence (Pure SSM & Sparse MoE), Pointer vs. Payload, Convex-Hull Law & Low-Rank Control Bus (`H50`–`H54`)
+## Part 5 — Official Stanford `8,800`-Fact Check (`H57`), Architecture Independence (Pure SSM & Sparse MoE), Pointer vs. Payload, Convex-Hull Law & Low-Rank Bus (`H50`–`H54`, `H57`)
+
+<p align="center">
+  <img src="assets/h57_stanford_8800_bidirectional.png" width="98%" alt="Official Stanford 8,800-Fact Wikidata Bidirectional Transfer and Missed-Fact Recovery across Pure Mamba SSM, 64-Expert Sparse MoE, Phi-3.5 and Mistral-7B-v0.3 (H57)" />
+</p>
+
+### 5.1 Direct Validation on Stanford's Official `8,800`-Fact Wikidata Benchmark (`H57`, `HazyResearch/platos-key`)
+
+To eliminate every confounding factor of synthetic variable-binding tasks (no plaintext target in the prompt, no anchor duplicates, Stanford's exact `"Fact: "` prefix, official `70/15/15 %` entity-disjoint split `train = 6,149 / test = 1,325`, official `grade()` and `check_fit_rows()`), we evaluated `Mistral-7B-v0.3` (exact Stanford Table 1 anchor: **`71.0 %`** recall vs. `70.8 %` in Table 1), `Phi-3.5-mini-instruct` (`58.4 %`), `OLMoE-1B-7B-Instruct` (`64` experts, `53.7 %`), and **`Falcon-Mamba-7B-Instruct` (`64` pure SSM layers, `0` Softmax attention, `67.6 %`)** bidirectionally (`results/h57_stanford_8800_official/stanford_8800_check.json`, `n = 300` held-out pairs, `seed = 42`):
+
+- **Spectral hygiene under Stanford's `"Fact: "` prefix:** All four models exhibit `r90 = 781–1,082` (`top1_var = 3.0–6.9 %`) and **`0` flagged outlier rows** under Stanford's `check_fit_rows()`. Raw `PlatosKey` runs directly without `Drop-PC1` (confirming the `v10` erratum).
+- **Bidirectional Pure SSM (`0` Attention) ↔ Frozen Transformer & `64`-Expert Sparse MoE:**
+
+| Donor → Recipient (`L_d → L_r`) | `n_train` | Raw `PlatosKey` | `+ Drop-PC1` | Shuffled Ctrl | Within-Model | **Retention** | Unseen Answers (`0 %` train) | **Missed-Fact Recovery** *(vs. Shuffled)* |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Falcon-Mamba-7B (0 Attn) → Mistral-7B-v0.3`** | `2,872` | **`29.3 %`** | `26.7 %` | `1.0 %` | `42.0 %` | **`69.8 %`** | `15.2 %` (`n=79`) | **`34.1 %`** vs. `11.8 %` (**`+22.4 pp`**, `n=85`) |
+| **`Mistral-7B-v0.3 → Falcon-Mamba-7B (0 Attn)`** | `2,872` | **`48.3 %`** | **`50.0 %`** | `1.0 %` | `65.3 %` | **`76.5 %`** | **`36.7 %`** (`n=79`) | **`16.2 %`** vs. `4.5 %` (**`+11.7 pp`**, `n=111`) |
+| **`OLMoE-1B-7B (64 Exp.) → Mistral-7B-v0.3`** | `2,503` | **`32.3 %`** | `29.3 %` | `1.7 %` | `42.0 %` | **`77.0 %`** | `16.7 %` (`n=84`) | **`25.0 %`** vs. `10.4 %` (**`+14.6 pp`**, `n=48`) |
+| **`Mistral-7B-v0.3 → OLMoE-1B-7B (64 Exp.)`** | `2,503` | `29.3 %` | **`30.0 %`** | `0.7 %` | `62.7 %` | `47.9 %` | `17.9 %` (`n=84`) | `13.9 %` vs. `6.8 %` (`+7.1 pp`, `n=280`) |
+| **`Phi-3.5-mini → Mistral-7B-v0.3`** | `2,632` | **`29.0 %`** | `25.7 %` | `0.7 %` | `42.0 %` | **`69.0 %`** | `14.5 %` (`n=76`) | `20.8 %` vs. `13.2 %` (`+7.5 pp`, `n=53`) |
+| **`Mistral-7B-v0.3 → Phi-3.5-mini`** | `2,632` | **`36.3 %`** | **`36.3 %`** | `0.7 %` | `55.0 %` | **`66.1 %`** | **`22.4 %`** (`n=76`) | **`18.0 %`** vs. `2.4 %` (**`+15.5 pp`**, `n=206`) |
+
+### 5.2 Controlled Mechanism Probes (`H50`–`H54`)
 
 <p align="center">
   <img src="assets/h50_h54_architecture_and_boundaries.png" width="98%" alt="Architecture Independence (H52), Pointer vs. Payload (H50), Convex-Hull Law & Earlier-Tokens Test (H51/H53), and Low-Rank Data vs. Control Bus (H54)" />
@@ -204,9 +232,9 @@ To answer why `PlatosKey + Drop-PC1` plateaus around `63–84 %` instead of `100
 
 All raw JSONs for these five targeted tests of *Plato's Key*'s remaining assumptions (pp. 5–8) live in [`results/h50_h54_arch_boundaries/`](results/h50_h54_arch_boundaries/):
 
-1. **Architecture Independence & Causal Proof of the Softmax Attention-Sink (`H52`, `N = 200`):**
-   - **Pure State-Space Model (`tiiuae/falcon-mamba-7b-instruct`, `64` pure Mamba SSM layers, `0` Softmax attention layers):** Exhibits **`0 / 64` layers with `r90 = 1`** (`L32 top1_var = 12.38 %`, `r90 = 72`), confirming directly across architectures that the `pos 0` rank-1 spike (`H41`/`H44`) is a **Softmax-attention artifact**. Because no rank-1 sink is present, **raw `PlatosKey` works immediately** across paradigms (`Falcon-Mamba-7B L32 → Qwen3-1.7B L1`: **`75.5 %`** raw / **`82.5 %`** `+Drop-PC1`, Null `1.0 %`, Swap **`71.5 %`**; `→ Mistral-7B`: **`71.5 %`** raw / `70.0 %` `+Drop-PC1`, Null `1.5 %`).
-   - **`64`-Expert Sparse MoE (`allenai/OLMoE-1B-7B-0125-Instruct`, `16` layers, Softmax attention):** Exhibits **`13 / 16` layers with `r90 = 1`** (`L03..L15`, `L04 max = 99.91 %`, `L08 = 99.77 %`), collapses raw (`5.5 %` / `0.0 %`), and jumps **`+69.0` / `+61.5 pp`** with `Drop-PC1` (`→ Qwen3-1.7B`: **`74.5 %`**, Swap `60.5 %`; `→ Mistral-7B`: **`61.5 %`**, Swap `26.5 %`).
+1. **Unprefixed Spectral & Cross-Architecture Probe (`H52`, `N = 200`):**
+   - **Pure State-Space Model (`tiiuae/falcon-mamba-7b-instruct`, `64` pure Mamba SSM layers, `0` Softmax attention layers):** Exhibits **`0 / 64` layers with `r90 = 1`** (`L32 top1_var = 12.38 %`, `r90 = 72`; note that `arXiv:2611.08303` reports first-token attraction in Mamba under a different dynamical measure). Because no `r90 = 1` variance spike appears on our unprefixed anchor set, **raw Eq. (1) works immediately** (`Falcon-Mamba-7B L32 → Qwen3-1.7B L1`: **`75.5 %`** raw / **`82.5 %`** `+Drop-PC1`, Null `1.0 %`, Swap **`71.5 %`**; `→ Mistral-7B`: **`71.5 %`** raw / `70.0 %` `+Drop-PC1`, Null `1.5 %`).
+   - **`64`-Expert Sparse MoE (`allenai/OLMoE-1B-7B-0125-Instruct`, `16` layers, Softmax attention):** Exhibits **`13 / 16` layers with `r90 = 1`** on unprefixed anchors (`L03..L15`, `L04 max = 99.91 %`), collapses raw (`5.5 %` / `0.0 %`), and jumps **`+69.0` / `+61.5 pp`** with `Drop-PC1` (`→ Qwen3-1.7B`: **`74.5 %`**, Swap `60.5 %`; `→ Mistral-7B`: **`61.5 %`**, Swap `26.5 %`). Under Stanford's `"Fact: "` prefix (`H57`), both `OLMoE` and `Falcon-Mamba` run clean raw.
 2. **Pointer vs. Payload & the 1-Token Readout Wall (`H50`, `Qwen3-14B → Mistral-7B`):**
    - **Mid entity layer (`L18 → L14`, *Plato's Key* setting):** Transfers stored lookup pointers (`46.4 %`, `13/28`) but **`0.0 %` (`0/80`)** novel in-context words or numbers into a blind recipient (`0/80` baseline).
    - **Late readout token (`L34 → L26`):** Carries **brand-new `1`-token words** into a completely blind recipient (**`57.5 %`**, `46/80`; counterfactual Swap **`52.5 %`**, `42/80`, old leak `0/80`), but **`0.0 %` (`0/80`)** for arbitrary 2-digit numbers tokenized digit-by-digit (`"4"` + `"7"`): a single late readout vector reaches exactly `1` output token, whereas multi-token payloads require early-layer multi-token/KV-cache transfer.
@@ -338,12 +366,17 @@ python3 platos_key_downstream_bench.py \
 python3 platos_key_downstream_bench.py \
   --device cuda --batch-size 32 --h56-open-ended-patterns --h56-alphas 0.5,0.75,1.0,1.5 --seed 42 \
   --json-out out_h56b_alpha_sweep.json
+
+# H57: Official Stanford 8,800-fact Wikidata check (requires git clone https://github.com/HazyResearch/platos-key)
+PLATOS_KEY_REPO=../platos-key python3 run_stanford_official_bench.py \
+  --max-facts 8800 --max-test-pairs 300 --max-new-tokens 12 --seed 42 \
+  --json-out out_h57_stanford_8800.json
 ```
 
 ---
 
 <details>
-<summary><strong>Detailed Appendix: Baseline Tables (H31b–H38), Lean 4 Regeneration Proof (H49), Hypothesis-ID Index (H16–H56b) & Earlier Layer-0 Series</strong></summary>
+<summary><strong>Detailed Appendix: Baseline Tables (H31b–H38), Lean 4 Elementary Lemmas (H49), Hypothesis-ID Index (H16–H57) & Earlier Layer-0 Series</strong></summary>
 
 <br>
 
@@ -363,7 +396,7 @@ python3 platos_key_downstream_bench.py \
 | **`Phi-3.5-mini → Qwen3-1.7B`** | `PlatosKey` ($s_{\text{rms}}$) raw (`H36`) | `0.1988` | `4/200` (`2.0 %`) | `8.5 %` | `5.0 %` | `11/200` (`5.5 %`) | `3.0 %` |
 | **`Phi-3.5-mini → Qwen3-1.7B`** | **`PlatosKey` + `Drop-PC1`** (`H38`) | `0.7718` | **`125/200` (`62.5 %`)** | **`1.0 %`** | **`67.0 %`** | `8/200` (`4.0 %`) | `6.0 %` |
 
-### Complete Hypothesis-ID Index (`H16`–`H56b`)
+### Complete Hypothesis-ID Index (`H16`–`H57`)
 
 | ID | Tested Hypothesis | Popper Verdict |
 | :--- | :--- | :--- |
@@ -377,6 +410,7 @@ python3 platos_key_downstream_bench.py \
 | **`H49a`–`H49b`** | Nonlinear parallax (`Stress-1`, `Procrustes` vs. `Ridge`), `H34` native-vs.-bridge error budget, `8-D` subspace decomposition, 10-hop linear ring & 3-hop real nonlinear transformer loop. | `Stress-1 = 0.098–0.212` (`41–45 %` nonlinear L2 floor); `55.6–75.5 %` of `H34` errors are native receiver failures; `77.7–87.4 %` of `1536-D` span error is orthogonal context noise; real transformer loops collapse analog states in 3 hops (`82.3 % → 21.8 %` 1-NN, `60 % → 17 %` H34), while discrete snap holds `0.0 pp` drift (`88.7 %` 1-NN, `48.0 %` H34). |
 | **`H50`–`H54`** | Pointer vs. Payload (`H50`), Convex-Hull interpolation law (`H51`), Pure SSM `Falcon-Mamba-7B` & `64`-expert `OLMoE-1B-7B` (`H52`), `1`-Token vs. Full-Span vs. `L1+L8` (`H53`), Low-rank sweep `r = 8..1024` (`H54`). | Mid layer = pointer only (`46.4 %` vs. `0 %` blind); late `L34→L26` carries 1-token words (`57.5 %`, Swap `52.5 %`) but `0 %` 2-digit numbers; in-domain interp holds (`56–79 %`), foreign extrap fails (`3.5–5.5 %`); Mamba (`0` attn) has `0/64` `r90=1` & transfers raw (`75.5–82.5 %`), OLMoE has `13/16` `r90=1` (`5.5 %→74.5 %`); Full-Span beats 1-Token (`+31–33 pp`); PCA `r = 128` denoises to `81.0 %` (`+7 pp`). |
 | **`H55`–`H56b`** | `4 × 2` indirect behavioral schemas (`H55`, `0` keyword leaks, `EN`/`DE`, OOD deviation) & blind 60-token multi-sentence steering + `α ∈ [0.0, 1.5]` Pareto sweep (`H56`/`H56b`) from `Qwen3-14B` & pure SSM `Falcon-Mamba-7B`. | `H55` reaches `97.9–100 %` `1-NN`, `87.5–89.1 %` blind `1`-token steer, `0.980–0.997` OOD AUROC; `H56`/`H56b` falsifies single-vector free autopilot (`late26 = 0–4.2 %`; `persist16` peaks at `α = 1.0` with `44.8 %` & `99–100 %` fluency for both donors, then hits coherence cliff `77.1 %` at `α = 1.5`; Swap vs. real prompt `15.6–25.0 %` vs. `43.8–62.5 %` old leak). |
+| **`H57`** | Official Stanford `8,800`-fact Wikidata benchmark (`HazyResearch/platos-key/data/facts.jsonl`, `"Fact: "` prefix, `0 %` plaintext target, `n = 300` pairs) across `Mistral-7B-v0.3` ↔ `Falcon-Mamba-7B (0 Attn)` / `OLMoE-1B-7B (64 Exp.)` / `Phi-3.5-mini`. | Under `"Fact: "`, all 4 models have `r90 = 781–1,082` and `0` outliers (raw `PlatosKey` runs directly without `Drop-PC1`); bidirectional **`Mamba-7B ↔ Mistral-7B`** reaches **`69.8 %` / `76.5 %` retention** (`48.3–50.0 %` raw/Drop-PC1, `36.7 %` unseen answers, `1.0 %` shuffled) and wakes missed facts (**`34.1 %`** vs. `11.8 %` / **`16.2 %`** vs. `4.5 %`); `OLMoE → Mistral` reaches **`77.0 %` retention** (`32.3 %`). |
 
 ### Machine-Checked Elementary Lemmas (Lean 4, `Exit-Code 0`, `0 sorry`)
 
