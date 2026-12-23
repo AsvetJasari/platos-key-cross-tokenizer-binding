@@ -378,9 +378,17 @@ python3 platos_key_downstream_bench.py \
 | **`H50`–`H54`** | Pointer vs. Payload (`H50`), Convex-Hull interpolation law (`H51`), Pure SSM `Falcon-Mamba-7B` & `64`-expert `OLMoE-1B-7B` (`H52`), `1`-Token vs. Full-Span vs. `L1+L8` (`H53`), Low-rank sweep `r = 8..1024` (`H54`). | Mid layer = pointer only (`46.4 %` vs. `0 %` blind); late `L34→L26` carries 1-token words (`57.5 %`, Swap `52.5 %`) but `0 %` 2-digit numbers; in-domain interp holds (`56–79 %`), foreign extrap fails (`3.5–5.5 %`); Mamba (`0` attn) has `0/64` `r90=1` & transfers raw (`75.5–82.5 %`), OLMoE has `13/16` `r90=1` (`5.5 %→74.5 %`); Full-Span beats 1-Token (`+31–33 pp`); PCA `r = 128` denoises to `81.0 %` (`+7 pp`). |
 | **`H55`–`H56b`** | `4 × 2` indirect behavioral schemas (`H55`, `0` keyword leaks, `EN`/`DE`, OOD deviation) & blind 60-token multi-sentence steering + `α ∈ [0.0, 1.5]` Pareto sweep (`H56`/`H56b`) from `Qwen3-14B` & pure SSM `Falcon-Mamba-7B`. | `H55` reaches `97.9–100 %` `1-NN`, `87.5–89.1 %` blind `1`-token steer, `0.980–0.997` OOD AUROC; `H56`/`H56b` falsifies single-vector free autopilot (`late26 = 0–4.2 %`; `persist16` peaks at `α = 1.0` with `44.8 %` & `99–100 %` fluency for both donors, then hits coherence cliff `77.1 %` at `α = 1.5`; Swap vs. real prompt `15.6–25.0 %` vs. `43.8–62.5 %` old leak). |
 
-### Machine-Checked Formal Proof Note (Lean 4.36.0, `Exit-Code 0`, `0 sorry`)
+### Machine-Checked Elementary Lemmas (Lean 4, `Exit-Code 0`, `0 sorry`)
 
-Four compact metric-space lemmas backing `H49a`/`H49b` were verified with Lean 4.36.0 (`0` unproved goals, no external axioms):
+Source file: [`proofs/PlatosKeyRegeneration.lean`](proofs/PlatosKeyRegeneration.lean) (self-contained pure Lean 4, no Mathlib dependency, verified on Lean `4.36.0` and `4.37.0` with `0` unproved goals and no external axioms).
+
+Reproduce locally:
+
+```bash
+lean proofs/PlatosKeyRegeneration.lean
+```
+
+Four elementary metric-space and induction sanity lemmas backing `H49a`/`H49b`:
 - `parallax_obstruction`: non-zero pairwise distance distortion ($s \cdot d_A(a_1, a_2) \neq d_B(b_1, b_2)$) rules out any exact similarity map.
 - `snap_exact_recovery`: if codebook separation is $\Delta$ and $2 \cdot d(\hat{g}, c^*) < \Delta$, then $c^*$ is the strict unique nearest neighbor.
 - `pythagoras_subspace_invariance`: identical orthogonal context noise $n_\perp$ cancels in squared-distance 1-NN comparisons (explaining `H49a`/`H49b`).
