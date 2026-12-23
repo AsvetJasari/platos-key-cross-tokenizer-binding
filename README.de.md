@@ -6,9 +6,9 @@
   <img src="assets/h47_gpa_shared_space.png" width="98%" alt="Ein gemeinsamer 1536-D GPA-Raum über 5 Instruct-Modelle (H47)" />
 </p>
 
-Unabhängige empirische Folgestudie (`28.11.–23.12.2026`; Falsifikationsreihe `H1`–`H49`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+Unabhängige empirische Folgestudie (`28.11.–23.12.2026`; Falsifikationsreihe `H1`–`H54`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
 
-Vermessen über **5 offene Instruct-Modellfamilien / Skalen (`1.7B`–`14B`, `BPE ↔ SentencePiece`)** mit Stanfords exakter, gradientenfreier **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`).
+Vermessen über **7 offene Instruct-Familien / 3 Architektur-Paradigmen (`1.7B`–`14B`, dichte Transformer + `64`-Experten-Sparse-MoE + reines Mamba-SSM mit `0` Attention-Schichten, `BPE ↔ SentencePiece`)** mit Stanfords exakter, gradientenfreier **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`).
 
 ---
 
@@ -22,6 +22,8 @@ Vermessen über **5 offene Instruct-Modellfamilien / Skalen (`1.7B`–`14B`, `BP
 | **Jenseits von 1-Hop-Fakten (S. 8)** | **`H43`, `H46`** | Kausaler Transfer diskreter Operatoren (`+`/`-`/`max`: `80,5–99,0 %` Swap) und **echtes 2-Hop-Reasoning** `t = OP1(x, y); result = OP2(t, z)` (`107,9–120,7 %` Retention; unabhängige Hop-1-, Hop-2- und Doppel-Swaps mit **`0,0 %`** altem Zielwert auf 4/5 Paaren). | **Bewährt** |
 | **Nicht-Englische Prompts (S. 8)** | **`H45`** | Reiner **`EN-only`-Fit (`0 %` Deutsch)** überträgt echte deutsche Nicht-Kognaten (`zusammenzählen`, `abziehen`, `größte Zahl`) direkt in englische Empfänger (`Qwen3 → Mistral`: **`75,5 %`**, Swap **`75,5 %`**, alt **`0,0 %`**). Kleine zweisprachige Held-Out-Wörterbücher verschlechtern (`3–27,5 %`). | **Bewährt** |
 | **Warum < 100 % & Multi-Hop-Kanal (S. 8)** | **`H49a`, `H49b`** | Rotationsinvariante Parallaxe (`Kruskal Stress-1 = 0,098–0,212`, `Ridge` lässt `41–45 %` nicht-linearen L2-Rest); **`55,6–75,5 %`** der `H34`-Fehler sind Eigenfehler des Empfängers (nur `5,5–14,5 %` reine Brückenfehler). Ein **linearer 10-Hop-Ring** hält (`89,5 % → 88,7 %` 1-NN), aber **echte nicht-lineare Transformer-Durchläufe (`L1..L16`)** lassen analoge Zustände in 3 Hops kollabieren (`1-NN: 82,3 % → 21,8 %`, `H34: 60 % → 17 %`), während **diskretes Einrasten** den Drift auf **`0,0 pp`** hält (`1-NN: 88,7 %`, `H34: 48,0 %`). | **Begrenzt + Fix** |
+| **Jenseits dichter Transformer: Reines SSM & Sparse MoE (S. 5/8)** | **`H52`** | **Reines Mamba-SSM** (`Falcon-Mamba-7B-Instruct`, `64` SSM-Schichten, **`0` Attention**) hat **`0/64` `r90 = 1`-Schichten** (`L32 top1 = 12,4 %`) und überträgt **roh** in gefrorene Transformer (`Qwen3`: **`75,5 %`** roh → **`82,5 %`** `+Drop-PC1`, Swap `71,5 %`; `Mistral`: **`71,5 %`** roh). **`64`-Experten-Sparse-MoE** (`OLMoE-1B-7B`, Softmax-Attention) zeigt `13/16` `r90 = 1`-Schichten (`99,9 %`) und springt von `5,5 % / 0,0 %` auf **`74,5 % / 61,5 %`** mit `Drop-PC1`. | **Architekturunabhängig** |
+| **Pointer vs. Payload, Konvexe Hülle, Span & Low-Rank-Bus (S. 6–8)** | **`H50`, `H51`, `H53`, `H54`** | **Pointer ≠ Payload (`H50`):** Mittlere Entity-Schicht = nur Pointer (`46,4 %` gespeichert vs. `0 %` blind); späte Schicht (`L34→L26`) trägt neue `1`-Token-Wörter (`57,5 %`, Swap `52,5 %` vs. `0 %` blind), aber `0 %` bei 2-stelligen Zahlen. **Konvexe Hülle (`H51`):** Domänen-Interpolation hält bei `0 %` exakten Begriffen (`56–79 %`, Swap `65–72 %`); Fremddomäne bricht ein (`3,5–5,5 %`). **Frühere Tokens (`H53`):** Full-Span schlägt `1`-Token um **`+31–33 pp`** (`L1+L8` schadet). **Low-Rank-Bus (`H54`):** `r = 64–256` trägt `91–100 %`; PCA-Entrauschen erreicht Peak `81,0 %` (`r = 128`) & `60,0 %` 2-Hop (`r = 1024`). | **Bewährt + Begrenzt** |
 | **Harte Grenzen & Nullbefunde** | **`H35`, `H40`, `H48`** | Ungesehene Bezeichner (`0 %` Überlappung) scheitern bei allen Methoden (`4–8 %`, `H35`); schmaler Engpass `4096 → 2048 → 3072` fällt auf `14,5 %` (`H40`); Dark-Memory scheitert bei `n_train = 88 << d = 5120` (`H48`, `0/5`, bestätigt `n > d`). | **Falsifiziert / Begrenzt** |
 
 ---
@@ -106,7 +108,25 @@ Fünf konkrete mechanische Befunde bestimmen, wann das gelingt und wo es bricht:
 
 ---
 
-## Teil 5 — Ehrliche Grenzen, Falsifikationen & DDD-Architektur
+## Teil 5 — Architektur-Unabhängigkeit (Mamba/SSM & Sparse MoE), Pointer vs. Payload, Konvexe Hülle & Low-Rank-Bus (`H50`–`H54`)
+
+<p align="center">
+  <img src="assets/h50_h54_architecture_and_boundaries.png" width="98%" alt="Architektur-Unabhängigkeit (H52), Pointer vs. Payload (H50), Konvexe-Hülle-Gesetz & Frühere Tokens (H51/H53) und Low-Rank-Bus (H54)" />
+</p>
+
+Alle Rohdaten liegen unter [`results/h50_h54_arch_boundaries/`](results/h50_h54_arch_boundaries/):
+
+1. **Architektur-Bruch & Kausalbeweis der Softmax-Ursache (`H52`, `N = 200`):**
+   - **Reines State-Space-Modell (`Falcon-Mamba-7B-Instruct`, `64` SSM-Schichten, `0` Attention-Schichten):** **`0 / 64` Schichten mit `r90 = 1`** (`L32 top1_var = 12,38 %`, `r90 = 72`). Ohne Softmax-Attention entsteht kein Rank-1-Sink — deshalb trägt bereits **rohes `PlatosKey`** über Architektur-Grenzen hinweg (`Mamba-7B → Qwen3-1.7B`: **`75,5 %`** roh → **`82,5 %`** `+Drop-PC1`, Null `1,0 %`, Swap **`71,5 %`**; `→ Mistral-7B`: **`71,5 %`** roh / `70,0 %` `+Drop-PC1`).
+   - **`64`-Experten-Sparse-MoE (`OLMoE-1B-7B-Instruct`, Softmax-Attention):** **`13 / 16` Schichten mit `r90 = 1`** (`L03..L15`, `L04 max = 99,91 %`), bricht roh komplett ein (`5,5 %` / `0,0 %`) und springt mit `Drop-PC1` auf **`74,5 %`** (`Swap 60,5 %`, `→ Qwen3`) bzw. **`61,5 %`** (`Swap 26,5 %`, `→ Mistral`).
+2. **Pointer vs. Payload (`H50`, `Qwen3-14B → Mistral-7B`):** Mittlere Entity-Schicht (`L18→L14`) überträgt gespeicherte Suchschlüssel (`46,4 %`), aber **`0,0 %` (`0/80`)** neue Payloads in blinde Empfänger. Die späte Readout-Schicht (`L34→L26`) überträgt echte neue **`1`-Token-Wörter** in einen blinden Empfänger (**`57,5 %`**, Swap **`52,5 %`** vs. `0,0 %` blind), scheitert aber bei `2`-stelligen Ziffern-Zahlen (`0,0 %` — 1-Token-Readout-Mauer).
+3. **Konvexe-Hülle-Gesetz (`H51`, `N = 200`):** Bei `0 %` exakter Begriffs-Überlappung innerhalb derselben Domäne hält der Transfer (`Mistral → Qwen3`: **`56,0 %`**, Swap **`65,0 %`**; `Phi-3.5 → Qwen3`: **`79,0 %`**, Swap **`72,0 %`** — löst den Widerspruch zwischen Viviens `63,5 %` und `H35` auf); außerhalb der Domäne bricht er auf **`3,5–5,5 %`** ein.
+4. **Kausaler Test von S. 6 „earlier tokens“ (`H53`, `N = 200`):** Voller Multi-Token-Span schlägt `1`-Token-End-Patching um **`+31,0` bis `+33,0 pp`** (`40–41 % → 71–74 %`, Swap `+36` bis `+38 pp`); doppeltes `L1 + L8`-Patching schadet (`30,0–38,5 %`).
+5. **Effektive Dimension (`H54`, `r = 8..1024, full`):** `r = 256` trägt `91,5–95,1 %` auf `Mistral → Qwen3`; bei `Phi-3.5 → Qwen3` reichen schon **`r = 64`** (`2,1 %` Breite) für `100 %` Full-Rank auf Data (`74,0 %`), und Low-Rank-PCA übertrifft Full-Rank durch Parallaxe-Entrauschen (`r = 128`: **`81,0 %`** Data, `+7,0 pp`; `r = 1024`: **`60,0 %`** 2-Hop, `+4,5 pp`).
+
+---
+
+## Teil 6 — Ehrliche Grenzen, Falsifikationen & DDD-Architektur
 
 1. **Zero-Shot-Grenze (`H35` / `H36b` / `H38b`):** Auf 9 ungesehenen Bezeichnern (`0 %` Überlappung) fallen **alle** Methoden auf **`4,0–8,0 %`**.
 2. **Breiten-Engpass (`H40`):** `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` fällt auf **`14,5 %`**.
@@ -115,9 +135,9 @@ Fünf konkrete mechanische Befunde bestimmen, wann das gelingt und wo es bricht:
 
 ---
 
-## Teil 6 — Reproduktion & Lizenz
+## Teil 7 — Reproduktion & Lizenz
 
-Hardware: **NVIDIA DGX Spark (GB10, 128 GB Unified Memory)** (`bfloat16` Gewichte, `float64` SVD/Procrustes, Greedy-Decoding, `seed = 42`, `rng = 123`). Alle vollständigen CLI-Aufrufe, die Lean-4-Beweisnotiz und der komplette Hypothesen-Index (`H16`–`H49`) stehen in der englischen [README.md](README.md) und den Roh-JSONs unter [`results/`](results/).
+Hardware: **NVIDIA DGX Spark (GB10, 128 GB Unified Memory)** (`bfloat16` Gewichte, `float64` SVD/Procrustes, Greedy-Decoding, `seed = 42`, `rng = 123`). Alle vollständigen CLI-Aufrufe, die Lean-4-Beweisnotiz und der komplette Hypothesen-Index (`H16`–`H54`) stehen in der englischen [README.md](README.md) und den Roh-JSONs unter [`results/`](results/).
 
 Aufbauend auf: Vivien Cheng, Jerry Liu, Stuart H. Sul, Yasa Baig, Morris Yau, Christopher Ré (2026), *Plato's Key: The Shared Geometry of Language Models* (`https://github.com/HazyResearch/platos-key`).  
 Autor: Asvet Jasari (Technische Fakultät, CAU Kiel — unabhängige empirische Studie). Veröffentlicht unter der [MIT-Lizenz](LICENSE).

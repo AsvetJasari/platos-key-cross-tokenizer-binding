@@ -1128,6 +1128,10 @@ def main() -> None:
     parser.add_argument("--h48-dark-memory", action="store_true", help="H48: Factual dark-memory recovery (Stanford Sec. 4.3 / Fig. 6) on instruct LLMs with Drop-PC1 vs. raw & negative controls")
     parser.add_argument("--h49a-parallax", action="store_true", help="H49a: Geometric parallax decomposition (Stress-1, Procrustes vs Ridge, Delta/2 snap margin, and H34 native vs analog error budget)")
     parser.add_argument("--h49b-regen", action="store_true", help="H49b: 8-D Pythagoras subspace check + 10-hop 5-model ring relay + 3-hop neural loop (Analog vs Level-4 Regeneration)")
+    parser.add_argument("--h50-pointer-payload", action="store_true", help="H50: Pointer vs. Payload blind-context transfer (stored facts vs. novel synthetic words & numbers at mid vs. late layers)")
+    parser.add_argument("--h51-h53-h54-suite", action="store_true", help="H51 (Convex-Hull Interpolation vs Extrapolation) + H53 (1-Token vs Full-Span vs Multi-Layer L1+L8) + H54 (Rank Sweep r=8..1024 Data vs Control Bus)")
+    parser.add_argument("--h52-arch-break", action="store_true", help="H52: Architecture break — Pure Mamba/SSM (Falcon-Mamba-7B) and 30B Sparse MoE (Qwen3-30B-A3B) layer r90=1 scans + cross-architecture PlatosKey transfer into dense Transformers")
+    parser.add_argument("--h52-only", type=str, default="", help="H52: Optional single donor filter ('falcon_mamba_7b' or 'qwen3_30b_moe') for clean per-process memory isolation")
     parser.add_argument("--h49-cache-dir", type=str, default="", help="H49: Optional cache directory to save/load 5-model GPA representations for H49b")
     parser.add_argument("--onset-layer", type=int, default=3, help="H44: Onset layer of PC1 singularity (e.g. 2 Mistral, 3 Qwen3/Phi-3.5, 8 SmolLM2)")
     parser.add_argument("--probe-layer", type=int, default=16, help="H44: Mid-network probe layer (default: 16)")
@@ -3347,6 +3351,1108 @@ def main() -> None:
             },
             "ring_10_hop_results": ring_results,
             "neural_3_hop_loop_results": neural_loop_results,
+            "elapsed_s": round(time.perf_counter() - t0, 1),
+        }
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h50_pointer_payload:
+        # H50: Pointer vs. Payload (Blind-Context New Knowledge Transfer)
+        # Tests whether PlatosKey (+ Drop-PC1) transfers ONLY stored lookup pointers (Cond A)
+        # or can also carry brand-new in-context payloads (Cond B: novel synthetic entity -> known word;
+        # Cond C: novel synthetic entity -> arbitrary 2-digit number) into a completely BLIND frozen recipient!
+        # Compares mid-layer entity-token, mid-layer final-token, and late-layer final-token patching + counterfactual swap.
+        def _gpu_svd_50(mat: np.ndarray, full_uv: bool = True):
+            t_mat = torch.from_numpy(np.ascontiguousarray(mat, dtype=np.float32)).to(dev)
+            if full_uv:
+                u, s, vh = torch.linalg.svd(t_mat, full_matrices=False)
+                return u.cpu().numpy().astype(np.float64), s.cpu().numpy().astype(np.float64), vh.cpu().numpy().astype(np.float64)
+            return torch.linalg.svdvals(t_mat).cpu().numpy().astype(np.float64)
+
+        def _fit_pk_gpu(X_mat: np.ndarray, Y_mat: np.ndarray, drop_pc1: bool = True) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+            mu_x = X_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            mu_y = Y_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            Xc = X_mat.astype(np.float64) - mu_x
+            Yc = Y_mat.astype(np.float64) - mu_y
+            sv = _gpu_svd_50(Xc, full_uv=False)
+            t1 = float((sv[0] ** 2) / max(float(np.sum(sv ** 2)), 1e-300))
+            if drop_pc1 and t1 > 0.50:
+                _, _, vh1 = _gpu_svd_50(Xc, full_uv=True)
+                v1 = vh1[0:1, :]
+                D_p = np.eye(Xc.shape[1], dtype=np.float64) - (v1.T @ v1)
+                Xw = Xc @ D_p
+            else:
+                D_p = np.eye(Xc.shape[1], dtype=np.float64)
+                Xw = Xc
+            # Exact PlatosKey Eq. 1: R = U V^T from SVD(Xw^T Yc), s = ||Yc||_F / ||Xw||_F
+            u, _, vh = _gpu_svd_50(Xw.T @ Yc, full_uv=True)
+            R = u @ vh
+            s_rms = float(np.linalg.norm(Yc, ord="fro") / max(float(np.linalg.norm(Xw, ord="fro")), 1e-12))
+            W = s_rms * (D_p @ R)
+            return W, mu_x, mu_y, t1
+
+        def _extract_positions(mdl, tok, prompts: List[str], pos_from_end: List[int], layers: List[int]) -> Dict[int, np.ndarray]:
+            old_ps = tok.padding_side
+            tok.padding_side = "right"
+            chunks: Dict[int, List[np.ndarray]] = {li: [] for li in layers}
+            with torch.no_grad():
+                for st in range(0, len(prompts), 64):
+                    bp = prompts[st : st + 64]
+                    bpos = pos_from_end[st : st + 64]
+                    enc = tok(bp, return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(dev), enc["attention_mask"].to(dev)
+                    out = mdl(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lens = msk.sum(dim=1)
+                    tidx = torch.clamp(lens - 1 - torch.tensor(bpos, device=dev, dtype=torch.long), min=0)
+                    ar = torch.arange(inp.shape[0], device=dev)
+                    for li in layers:
+                        chunks[li].append(out.hidden_states[li][ar, tidx, :].detach().cpu().float().numpy())
+            tok.padding_side = old_ps
+            return {li: np.concatenate(chunks[li], axis=0) for li in layers}
+
+        def _gen_answers(mdl, tok, prompts: List[str], max_new: int = 10, patch_layer: int = -1, patch_vecs: Optional[np.ndarray] = None, patch_pos_from_end: Optional[List[int]] = None) -> List[str]:
+            old_ps = tok.padding_side
+            tok.padding_side = "left"
+            pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+            outs: List[str] = []
+            gen_bs = max(1, min(32, args.batch_size))
+            for st in range(0, len(prompts), gen_bs):
+                bp = prompts[st : st + gen_bs]
+                enc = tok(bp, return_tensors="pt", padding=True, add_special_tokens=False).to(dev)
+                in_len = enc["input_ids"].shape[1]
+                hdl = None
+                if patch_layer >= 0 and patch_vecs is not None and patch_pos_from_end is not None:
+                    bvecs = torch.from_numpy(patch_vecs[st : st + gen_bs]).to(device=dev, dtype=torch.bfloat16)
+                    bpos = patch_pos_from_end[st : st + gen_bs]
+                    # Left-padded: last token is always index (in_len - 1)
+                    def _hk_p(_m, _in, out):
+                        hs = out[0] if isinstance(out, tuple) else out
+                        if hs.shape[1] == in_len:
+                            hs = hs.clone()
+                            for bi in range(hs.shape[0]):
+                                p_idx = max(0, in_len - 1 - bpos[bi])
+                                hs[bi, p_idx, :] = bvecs[bi]
+                            return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                        return out
+                    # layers[patch_layer - 1] output == hidden_states[patch_layer]
+                    hdl = mdl.model.layers[patch_layer - 1].register_forward_hook(_hk_p)
+                try:
+                    with torch.no_grad():
+                        gen = mdl.generate(**enc, max_new_tokens=max_new, do_sample=False, pad_token_id=pad_id)
+                finally:
+                    if hdl is not None:
+                        hdl.remove()
+                for bi in range(len(bp)):
+                    outs.append(tok.decode(gen[bi, in_len:], skip_special_tokens=True).strip())
+            tok.padding_side = old_ps
+            return outs
+
+        # Build strictly disjoint Train vs Test datasets for H50
+        rng50 = np.random.default_rng(args.seed)
+        payload_words = [
+            "Paris", "Tokyo", "London", "Berlin", "Madrid", "Rome", "Vienna", "Athens", "Cairo", "Oslo",
+            "Silver", "Copper", "Cobalt", "Bronze", "Marble", "Quartz", "Amber", "Cedar", "Maple", "Granite",
+        ]
+        # 30 real stored country-capital facts (Cond A: Pointer baseline)
+        stored_facts = [
+            ("France", "Paris"), ("Germany", "Berlin"), ("Japan", "Tokyo"), ("Italy", "Rome"), ("Spain", "Madrid"),
+            ("Austria", "Vienna"), ("Greece", "Athens"), ("Egypt", "Cairo"), ("Norway", "Oslo"), ("Sweden", "Stockholm"),
+            ("Poland", "Warsaw"), ("Portugal", "Lisbon"), ("Ireland", "Dublin"), ("Belgium", "Brussels"), ("Denmark", "Copenhagen"),
+            ("Finland", "Helsinki"), ("Hungary", "Budapest"), ("Czechia", "Prague"), ("Romania", "Bucharest"), ("Bulgaria", "Sofia"),
+            ("Thailand", "Bangkok"), ("Vietnam", "Hanoi"), ("Mexico", "Mexico"), ("Argentina", "Buenos"), ("Chile", "Santiago"),
+            ("Peru", "Lima"), ("Colombia", "Bogota"), ("Kenya", "Nairobi"), ("India", "New Delhi"), ("Canada", "Ottawa"),
+        ]
+        # 80 strictly novel synthetic test entities (0% overlap with training!)
+        syl1 = ["Zor", "Kel", "Vem", "Tar", "Bral", "Dox", "Fyn", "Gav", "Hek", "Jor", "Kiv", "Lom", "Mav", "Nul", "Orv", "Pex"]
+        syl2 = ["ax", "or", "in", "un", "ek", "ol", "am", "is", "en", "ar"]
+        all_syn = [f"{a}{b}" for a in syl1 for b in syl2]
+        rng50.shuffle(all_syn)
+        test_ents_B = all_syn[:80]
+        test_ents_C = all_syn[80:160]
+
+        # Calibration prompts (1,600 prompts: 0% overlap with test_ents_B / test_ents_C!)
+        cal_prompts: List[str] = []
+        cal_pos_end: List[int] = []
+        # 1) Entity-disjoint in-context word & number anchors (final token "is", pos_from_end=0)
+        for i_c in range(600):
+            ent_tr = f"Item{i_c:03d}"
+            w_tr = payload_words[i_c % len(payload_words)]
+            cal_prompts.append(f"Note: The code for {ent_tr} is {w_tr}. Question: The code for {ent_tr} is")
+            cal_pos_end.append(0)
+        for i_c in range(600):
+            ent_tr = f"Proj{i_c:03d}"
+            n_tr = int(rng50.integers(11, 99))
+            cal_prompts.append(f"Note: In project {ent_tr}, the value is {n_tr}. Question: In project {ent_tr}, the value is")
+            cal_pos_end.append(0)
+        # 2) Entity-token anchors (pos_from_end=1, i.e., entity before " is") + general taxonomy anchors (pos_from_end=0)
+        tr_countries = [
+            "Brazil", "Russia", "China", "Turkey", "Switzerland", "Netherlands", "Ukraine", "Morocco",
+            "Nigeria", "Australia", "Indonesia", "Malaysia", "Philippines", "Pakistan", "Iran", "Iraq",
+            "Israel", "Jordan", "Oman", "Qatar", "Iceland", "Estonia", "Latvia", "Lithuania",
+            "Slovakia", "Slovenia", "Croatia", "Serbia", "Bolivia", "Ecuador", "Uruguay", "Paraguay",
+            "Cuba", "Jamaica", "Ghana", "Senegal", "Ethiopia", "Tanzania", "Uganda", "Nepal",
+        ]
+        for tc in tr_countries:
+            for pref in ["The capital of ", "Fact: The capital of ", "Question: The capital of ", "In geography, the capital of ", "City check: the capital of "]:
+                cal_prompts.append(f"{pref}{tc} is")
+                cal_pos_end.append(1)
+                cal_prompts.append(f"{pref}{tc} is")
+                cal_pos_end.append(0)
+        for w_tax in list(export_taxonomy_anchors())[:300]:
+            cal_prompts.append(f"The concept {w_tax} is")
+            cal_pos_end.append(1)
+            cal_prompts.append(f"Fact: {w_tax}")
+            cal_pos_end.append(0)
+
+        # Build Cond B (80 novel word payloads) & Cond C (80 novel 2-digit number payloads)
+        condB_targets = [payload_words[i % len(payload_words)] for i in range(80)]
+        rng50.shuffle(condB_targets)
+        condB_donor = [f"Note: The code for {e} is {w}. Question: The code for {e} is" for e, w in zip(test_ents_B, condB_targets)]
+        condB_blind = [f"Question: The code for {e} is" for e in test_ents_B]
+
+        condC_targets = [str(int(rng50.integers(11, 99))) for _ in range(80)]
+        condC_donor = [f"Note: In project {e}, the value is {n}. Question: In project {e}, the value is" for e, n in zip(test_ents_C, condC_targets)]
+        condC_blind = [f"Question: In project {e}, the value is" for e in test_ents_C]
+
+        pairs_h50 = [
+            ("mistral_to_qwen3", "mistralai/Mistral-7B-Instruct-v0.3", "Qwen/Qwen3-1.7B", 14, 26, 12, 22),
+            ("qwen3_14b_to_mistral", "Qwen/Qwen3-14B", "mistralai/Mistral-7B-Instruct-v0.3", 18, 34, 14, 26),
+        ]
+        h50_results: Dict[str, object] = {}
+
+        for p_label, src_hf, tgt_hf, L_sm, L_sl, L_tm, L_tl in pairs_h50:
+            print(f"\n[H50] {p_label}: {src_hf} (mid L{L_sm}, late L{L_sl}) -> {tgt_hf} (mid L{L_tm}, late L{L_tl}) | {len(cal_prompts)} anchors", flush=True)
+            # Load donor
+            tok_s = AutoTokenizer.from_pretrained(src_hf)
+            if tok_s.pad_token_id is None:
+                tok_s.pad_token_id = tok_s.eos_token_id
+            m_s = AutoModelForCausalLM.from_pretrained(src_hf, dtype=torch.bfloat16).to(dev)
+            m_s.eval()
+
+            # Check Cond A stored facts on donor
+            condA_prompts = [f"The capital of {c} is" for c, _ in stored_facts]
+            s_A_ans = _gen_answers(m_s, tok_s, condA_prompts, max_new=8)
+            s_B_ans = _gen_answers(m_s, tok_s, condB_donor, max_new=8)
+            s_C_ans = _gen_answers(m_s, tok_s, condC_donor, max_new=8)
+            s_A_ok = [cap.lower() in a.lower() for (_, cap), a in zip(stored_facts, s_A_ans)]
+            s_B_ok = sum(1 for w, a in zip(condB_targets, s_B_ans) if w.lower() in a.lower())
+            s_C_ok = sum(1 for n, a in zip(condC_targets, s_C_ans) if match_number(a, n))
+            print(f"  [DONOR NATIVE] CondA_stored={sum(s_A_ok)}/{len(stored_facts)} | CondB_word={s_B_ok}/80 | CondC_num={s_C_ok}/80", flush=True)
+
+            # Extract donor calibration + Cond A/B/C states
+            X_cal = _extract_positions(m_s, tok_s, cal_prompts, cal_pos_end, [L_sm, L_sl])
+            X_A_ent = _extract_positions(m_s, tok_s, condA_prompts, [1] * len(condA_prompts), [L_sm, L_sl])
+            X_A_end = _extract_positions(m_s, tok_s, condA_prompts, [0] * len(condA_prompts), [L_sm, L_sl])
+            X_B_ent = _extract_positions(m_s, tok_s, condB_donor, [1] * 80, [L_sm])
+            X_B_end = _extract_positions(m_s, tok_s, condB_donor, [0] * 80, [L_sm, L_sl])
+            X_C_ent = _extract_positions(m_s, tok_s, condC_donor, [1] * 80, [L_sm])
+            X_C_end = _extract_positions(m_s, tok_s, condC_donor, [0] * 80, [L_sm, L_sl])
+
+            del m_s
+            gc.collect()
+            torch.cuda.empty_cache()
+
+            # Load recipient
+            tok_t = AutoTokenizer.from_pretrained(tgt_hf)
+            if tok_t.pad_token_id is None:
+                tok_t.pad_token_id = tok_t.eos_token_id
+            m_t = AutoModelForCausalLM.from_pretrained(tgt_hf, dtype=torch.bfloat16).to(dev)
+            m_t.eval()
+
+            t_A_ans = _gen_answers(m_t, tok_t, condA_prompts, max_new=8)
+            t_B_blind_ans = _gen_answers(m_t, tok_t, condB_blind, max_new=8)
+            t_C_blind_ans = _gen_answers(m_t, tok_t, condC_blind, max_new=8)
+            t_A_ok = [cap.lower() in a.lower() for (_, cap), a in zip(stored_facts, t_A_ans)]
+            t_B_blind_ok = sum(1 for w, a in zip(condB_targets, t_B_blind_ans) if w.lower() in a.lower())
+            t_C_blind_ok = sum(1 for n, a in zip(condC_targets, t_C_blind_ans) if match_number(a, n))
+            print(f"  [RECIP NATIVE] CondA_stored={sum(t_A_ok)}/{len(stored_facts)} | CondB_BLIND={t_B_blind_ok}/80 | CondC_BLIND={t_C_blind_ok}/80", flush=True)
+
+            Y_cal = _extract_positions(m_t, tok_t, cal_prompts, cal_pos_end, [L_tm, L_tl])
+            W_mid, mux_m, muy_m, t1_m = _fit_pk_gpu(X_cal[L_sm], Y_cal[L_tm], drop_pc1=True)
+            W_late, mux_l, muy_l, t1_l = _fit_pk_gpu(X_cal[L_sl], Y_cal[L_tl], drop_pc1=True)
+
+            # Cond A (Stored Pointer Swap: both models know both facts, swap i -> (i+1)%m)
+            both_A = [i for i in range(len(stored_facts)) if s_A_ok[i] and t_A_ok[i]]
+            n_A = len(both_A)
+            A_recip_prompts = [condA_prompts[both_A[(k + 1) % n_A]] for k in range(n_A)]
+            A_donor_caps = [stored_facts[both_A[k]][1] for k in range(n_A)]
+            A_vecs_ent_mid = (X_A_ent[L_sm][both_A] - mux_m) @ W_mid + muy_m
+            A_vecs_end_late = (X_A_end[L_sl][both_A] - mux_l) @ W_late + muy_l
+            A_out_ent_mid = _gen_answers(m_t, tok_t, A_recip_prompts, max_new=8, patch_layer=L_tm, patch_vecs=A_vecs_ent_mid, patch_pos_from_end=[1] * n_A)
+            A_out_end_late = _gen_answers(m_t, tok_t, A_recip_prompts, max_new=8, patch_layer=L_tl, patch_vecs=A_vecs_end_late, patch_pos_from_end=[0] * n_A)
+            A_ent_mid_ok = sum(1 for cap, a in zip(A_donor_caps, A_out_ent_mid) if cap.lower() in a.lower())
+            A_end_late_ok = sum(1 for cap, a in zip(A_donor_caps, A_out_end_late) if cap.lower() in a.lower())
+
+            # Cond B (Novel Synthetic Entity -> Known Word Payload into BLIND recipient!)
+            B_v_ent_mid = (X_B_ent[L_sm] - mux_m) @ W_mid + muy_m
+            B_v_end_mid = (X_B_end[L_sm] - mux_m) @ W_mid + muy_m
+            B_v_end_late = (X_B_end[L_sl] - mux_l) @ W_late + muy_l
+            B_v_end_late_sw = np.roll(B_v_end_late, shift=-1, axis=0)
+            B_sw_targets = condB_targets[1:] + condB_targets[:1]
+
+            B_out_ent_mid = _gen_answers(m_t, tok_t, condB_blind, max_new=8, patch_layer=L_tm, patch_vecs=B_v_ent_mid, patch_pos_from_end=[1] * 80)
+            B_out_end_mid = _gen_answers(m_t, tok_t, condB_blind, max_new=8, patch_layer=L_tm, patch_vecs=B_v_end_mid, patch_pos_from_end=[0] * 80)
+            B_out_end_late = _gen_answers(m_t, tok_t, condB_blind, max_new=8, patch_layer=L_tl, patch_vecs=B_v_end_late, patch_pos_from_end=[0] * 80)
+            B_out_end_late_sw = _gen_answers(m_t, tok_t, condB_blind, max_new=8, patch_layer=L_tl, patch_vecs=B_v_end_late_sw, patch_pos_from_end=[0] * 80)
+
+            B_ent_mid_ok = sum(1 for w, a in zip(condB_targets, B_out_ent_mid) if w.lower() in a.lower())
+            B_end_mid_ok = sum(1 for w, a in zip(condB_targets, B_out_end_mid) if w.lower() in a.lower())
+            B_end_late_ok = sum(1 for w, a in zip(condB_targets, B_out_end_late) if w.lower() in a.lower())
+            B_end_late_sw_orig = sum(1 for w, a in zip(condB_targets, B_out_end_late_sw) if w.lower() in a.lower())
+            B_end_late_sw_new = sum(1 for w, a in zip(B_sw_targets, B_out_end_late_sw) if w.lower() in a.lower())
+
+            # Cond C (Novel Synthetic Entity -> Arbitrary 2-Digit Number Payload into BLIND recipient!)
+            C_v_ent_mid = (X_C_ent[L_sm] - mux_m) @ W_mid + muy_m
+            C_v_end_mid = (X_C_end[L_sm] - mux_m) @ W_mid + muy_m
+            C_v_end_late = (X_C_end[L_sl] - mux_l) @ W_late + muy_l
+            C_v_end_late_sw = np.roll(C_v_end_late, shift=-1, axis=0)
+            C_sw_targets = condC_targets[1:] + condC_targets[:1]
+
+            C_out_ent_mid = _gen_answers(m_t, tok_t, condC_blind, max_new=8, patch_layer=L_tm, patch_vecs=C_v_ent_mid, patch_pos_from_end=[1] * 80)
+            C_out_end_mid = _gen_answers(m_t, tok_t, condC_blind, max_new=8, patch_layer=L_tm, patch_vecs=C_v_end_mid, patch_pos_from_end=[0] * 80)
+            C_out_end_late = _gen_answers(m_t, tok_t, condC_blind, max_new=8, patch_layer=L_tl, patch_vecs=C_v_end_late, patch_pos_from_end=[0] * 80)
+            C_out_end_late_sw = _gen_answers(m_t, tok_t, condC_blind, max_new=8, patch_layer=L_tl, patch_vecs=C_v_end_late_sw, patch_pos_from_end=[0] * 80)
+
+            C_ent_mid_ok = sum(1 for n, a in zip(condC_targets, C_out_ent_mid) if match_number(a, n))
+            C_end_mid_ok = sum(1 for n, a in zip(condC_targets, C_out_end_mid) if match_number(a, n))
+            C_end_late_ok = sum(1 for n, a in zip(condC_targets, C_out_end_late) if match_number(a, n))
+            C_end_late_sw_orig = sum(1 for n, a in zip(condC_targets, C_out_end_late_sw) if match_number(a, n))
+            C_end_late_sw_new = sum(1 for n, a in zip(C_sw_targets, C_out_end_late_sw) if match_number(a, n))
+
+            res_p = {
+                "layers": {"src_mid": L_sm, "src_late": L_sl, "tgt_mid": L_tm, "tgt_late": L_tl},
+                "donor_top1_var": {"mid": round(t1_m, 4), "late": round(t1_l, 4)},
+                "condA_stored_pointer": {
+                    "n_both_known": n_A,
+                    "entity_mid_ok": A_ent_mid_ok, "entity_mid_rate": round(A_ent_mid_ok / max(n_A, 1), 4),
+                    "final_late_ok": A_end_late_ok, "final_late_rate": round(A_end_late_ok / max(n_A, 1), 4),
+                },
+                "condB_novel_word_payload_blind": {
+                    "donor_native_ok": s_B_ok, "recip_blind_ok": t_B_blind_ok,
+                    "entity_mid_ok": B_ent_mid_ok, "entity_mid_rate": round(B_ent_mid_ok / 80, 4),
+                    "final_mid_ok": B_end_mid_ok, "final_mid_rate": round(B_end_mid_ok / 80, 4),
+                    "final_late_ok": B_end_late_ok, "final_late_rate": round(B_end_late_ok / 80, 4),
+                    "final_late_swap_new_ok": B_end_late_sw_new, "final_late_swap_new_rate": round(B_end_late_sw_new / 80, 4),
+                    "final_late_swap_orig_leak": B_end_late_sw_orig,
+                },
+                "condC_novel_num_payload_blind": {
+                    "donor_native_ok": s_C_ok, "recip_blind_ok": t_C_blind_ok,
+                    "entity_mid_ok": C_ent_mid_ok, "entity_mid_rate": round(C_ent_mid_ok / 80, 4),
+                    "final_mid_ok": C_end_mid_ok, "final_mid_rate": round(C_end_mid_ok / 80, 4),
+                    "final_late_ok": C_end_late_ok, "final_late_rate": round(C_end_late_ok / 80, 4),
+                    "final_late_swap_new_ok": C_end_late_sw_new, "final_late_swap_new_rate": round(C_end_late_sw_new / 80, 4),
+                    "final_late_swap_orig_leak": C_end_late_sw_orig,
+                },
+            }
+            h50_results[p_label] = res_p
+            print(f"  [H50 RESULT {p_label}]", flush=True)
+            print(f"    CondA Stored Pointer (n={n_A}): ent_mid={A_ent_mid_ok}/{n_A} ({A_ent_mid_ok/max(n_A,1)*100:.1f}%) | final_late={A_end_late_ok}/{n_A} ({A_end_late_ok/max(n_A,1)*100:.1f}%)", flush=True)
+            print(f"    CondB Novel Word BLIND (n=80): blind={t_B_blind_ok}/80 | ent_mid={B_ent_mid_ok}/80 ({B_ent_mid_ok/0.8:.1f}%) | final_mid={B_end_mid_ok}/80 ({B_end_mid_ok/0.8:.1f}%) | final_late={B_end_late_ok}/80 ({B_end_late_ok/0.8:.1f}%) | swap_new={B_end_late_sw_new}/80", flush=True)
+            print(f"    CondC Novel Num  BLIND (n=80): blind={t_C_blind_ok}/80 | ent_mid={C_ent_mid_ok}/80 ({C_ent_mid_ok/0.8:.1f}%) | final_mid={C_end_mid_ok}/80 ({C_end_mid_ok/0.8:.1f}%) | final_late={C_end_late_ok}/80 ({C_end_late_ok/0.8:.1f}%) | swap_new={C_end_late_sw_new}/80", flush=True)
+
+            del m_t
+            gc.collect()
+            torch.cuda.empty_cache()
+
+        summary = {"experiment": "H50_Pointer_vs_Payload", "seed": args.seed, "results": h50_results, "elapsed_s": round(time.perf_counter() - t0, 1)}
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h51_h53_h54_suite:
+        # Combined fast GPU suite running on Mistral-7B -> Qwen3-1.7B and Phi-3.5 -> Qwen3-1.7B (Drop-PC1):
+        #  - H51: Convex-Hull Generalization Law (Calibrated vs In-Domain Interp Unseen Compound vs Out-of-Domain Extrap H35)
+        #  - H53: Vivien p.6 "Earlier Tokens" Causal Test (1-Token End vs Full Multi-Token Span vs Multi-Layer L1+L8)
+        #  - H54: Effective Dimension Rank-Sweep r in [8, 16, 32, 64, 128, 256, 512, 1024, full] on Data-Bus (H34) vs Control-Bus (H46 2-Hop)
+        def _gpu_svd_51(mat: np.ndarray, full_uv: bool = True):
+            t_mat = torch.from_numpy(np.ascontiguousarray(mat, dtype=np.float32)).to(dev)
+            if full_uv:
+                u, s, vh = torch.linalg.svd(t_mat, full_matrices=False)
+                return u.cpu().numpy().astype(np.float64), s.cpu().numpy().astype(np.float64), vh.cpu().numpy().astype(np.float64)
+            return torch.linalg.svdvals(t_mat).cpu().numpy().astype(np.float64)
+
+        def _fit_pk_rank(X_mat: np.ndarray, Y_mat: np.ndarray, drop_pc1: bool = True, rank_r: int = 0) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+            mu_x = X_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            mu_y = Y_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            Xc = X_mat.astype(np.float64) - mu_x
+            Yc = Y_mat.astype(np.float64) - mu_y
+            sv = _gpu_svd_51(Xc, full_uv=False)
+            t1 = float((sv[0] ** 2) / max(float(np.sum(sv ** 2)), 1e-300))
+            if drop_pc1 and t1 > 0.50:
+                _, _, vh1 = _gpu_svd_51(Xc, full_uv=True)
+                v1 = vh1[0:1, :]
+                D_p = np.eye(Xc.shape[1], dtype=np.float64) - (v1.T @ v1)
+                Xw = Xc @ D_p
+            else:
+                D_p = np.eye(Xc.shape[1], dtype=np.float64)
+                Xw = Xc
+            # Top-r PCA projection (Stanford Fig. 5a protocol)
+            _, _, vh_x = _gpu_svd_51(Xw, full_uv=True)
+            if rank_r > 0 and rank_r < min(Xw.shape[1], Yc.shape[1]):
+                Vx = vh_x[:rank_r, :].T  # (d_x, r)
+                _, _, vh_y = _gpu_svd_51(Yc, full_uv=True)
+                Vy = vh_y[:rank_r, :].T  # (d_y, r)
+                Xr = Xw @ Vx
+                Yr = Yc @ Vy
+                u, _, vh = _gpu_svd_51(Xr.T @ Yr, full_uv=True)
+                Rr = u @ vh
+                s_rms = float(np.linalg.norm(Yc, ord="fro") / max(float(np.linalg.norm(Xr, ord="fro")), 1e-12))
+                W = s_rms * (D_p @ Vx @ Rr @ Vy.T)
+            else:
+                u, _, vh = _gpu_svd_51(Xw.T @ Yc, full_uv=True)
+                R = u @ vh
+                s_rms = float(np.linalg.norm(Yc, ord="fro") / max(float(np.linalg.norm(Xw, ord="fro")), 1e-12))
+                W = s_rms * (D_p @ R)
+            return W, mu_x, mu_y, vh_x
+
+        def _extract_multi(mdl, tok, prompts: List[str], layers: List[int]) -> Dict[int, np.ndarray]:
+            old_ps = tok.padding_side
+            tok.padding_side = "right"
+            chunks: Dict[int, List[np.ndarray]] = {li: [] for li in layers}
+            with torch.no_grad():
+                for st in range(0, len(prompts), 64):
+                    enc = tok(prompts[st : st + 64], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(dev), enc["attention_mask"].to(dev)
+                    out = mdl(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    ar = torch.arange(inp.shape[0], device=dev)
+                    for li in layers:
+                        chunks[li].append(out.hidden_states[li][ar, lidx, :].detach().cpu().float().numpy())
+            tok.padding_side = old_ps
+            return {li: np.concatenate(chunks[li], axis=0) for li in layers}
+
+        def _match_final_num_54(ans: str, target_str: str) -> bool:
+            try:
+                tgt_val = float(target_str)
+            except Exception:
+                return False
+            m_box = re.findall(r"\\boxed\{(-?\d+(?:\.\d+)?)\}", ans)
+            if m_box:
+                return abs(float(m_box[-1]) - tgt_val) < 1e-3
+            if "=" in ans:
+                tail = ans.rsplit("=", 1)[-1]
+                nums_tail = re.findall(r"-?\d+(?:\.\d+)?", tail)
+                if nums_tail:
+                    return abs(float(nums_tail[0]) - tgt_val) < 1e-3
+            nums = re.findall(r"-?\d+(?:\.\d+)?", ans)
+            return bool(nums) and abs(float(nums[-1]) - tgt_val) < 1e-3
+
+        # Build H34 (seen vars), H35 (unseen domain vars), and H46 (2-hop ops) task suites
+        tasks_h34, _ = build_h20_level4_suite(h31_mode="three_var_select", n_tasks=args.n_tasks, seed=args.seed, unseen_vars=False)
+        tasks_h35, _ = build_h20_level4_suite(h31_mode="three_var_select", n_tasks=args.n_tasks, seed=args.seed, unseen_vars=True)
+
+        ops_list = ["addition", "subtraction", "maximum"]
+        def _apply_op54(o: str, a: int, b: int) -> int:
+            return a + b if o == "addition" else (a - b if o == "subtraction" else max(a, b))
+        rng46 = np.random.default_rng(args.seed)
+        tasks_h46 = []
+        k_i = 0
+        while len(tasks_h46) < args.n_tasks:
+            op1, op2 = ops_list[k_i % 3], ops_list[(k_i // 3) % 3]
+            sw1, sw2 = ops_list[(k_i + 1) % 3], ops_list[((k_i // 3) + 1) % 3]
+            x_v, y_v, z_v = int(rng46.integers(25, 140)), int(rng46.integers(15, 130)), int(rng46.integers(15, 130))
+            a0 = _apply_op54(op2, _apply_op54(op1, x_v, y_v), z_v)
+            a1 = _apply_op54(op2, _apply_op54(sw1, x_v, y_v), z_v)
+            a2 = _apply_op54(sw2, _apply_op54(op1, x_v, y_v), z_v)
+            a12 = _apply_op54(sw2, _apply_op54(sw1, x_v, y_v), z_v)
+            if len({a0, a1, a2, a12}) < 4 or abs(x_v - y_v) < 10:
+                continue
+            tasks_h46.append({
+                "op1": op1, "op2": op2, "sw1": sw1, "sw2": sw2,
+                "p0": f"x={x_v}; y={y_v}; z={z_v}. Step 1: t = ",
+                "p1": "(x, y). Step 2: result = ",
+                "p2": "(t, z). Compute result. Reply concisely with only the final number.",
+                "ans_orig": str(a0), "ans_both": str(a12),
+            })
+            k_i += 1
+
+        # Build anchor pools: H34 full anchors, H51 interp-only anchors (exact 9 target compounds removed!), and H46 op anchors
+        domain_vars_seen = [
+            "sampling_rate_hz", "config_slot", "power_limit_w",
+            "chest_cm", "sleeve_cm", "fabric_gsm",
+            "quorum_seats", "veto_days", "fiscal_cap_eur",
+        ]
+        domain_vars_unseen = [
+            "cabin_knot", "wing_chord_mm", "rudder_trim_deg",
+            "maple_trunk_mm", "clover_stem_mm", "acorn_yield_g",
+            "sourdough_crumb_g", "kettle_brew_ml", "skillet_roast_min",
+        ]
+        rng_a = np.random.default_rng(123)
+        terms = domain_vars_seen + [
+            "frequency", "pressure", "buffer", "signal", "filter", "gain",
+            "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+            "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+        ]
+        prefixes = ["", "; ", "field ", "variable ", "param: ", "x=10; ", "a=42; ", "spec "]
+        base_words = [
+            "frequency", "pressure", "buffer", "signal", "filter", "gain",
+            "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+            "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+            "rate", "slot", "chest", "sleeve", "fabric", "quorum", "veto", "fiscal", "cap",
+            "hz", "cm", "gsm", "days", "seats", "eur", "w",
+        ]
+        id_targets = []
+        for t_name in terms:
+            parts = t_name.split("_")
+            for p_i in range(1, len(parts) + 1):
+                id_targets.append("_".join(parts[:p_i]))
+        id_targets = list(dict.fromkeys(id_targets))
+        anchors_h34 = []
+        for _ in range(1400):
+            anchors_h34.append(f"{prefixes[int(rng_a.integers(0, len(prefixes)))]}{id_targets[int(rng_a.integers(0, len(id_targets)))]}")
+        for _ in range(1800):
+            anchors_h34.append(f"{prefixes[int(rng_a.integers(0, len(prefixes)))]}{base_words[int(rng_a.integers(0, len(base_words)))]}_{base_words[int(rng_a.integers(0, len(base_words)))]}")
+        for w in list(export_taxonomy_anchors())[:300]:
+            anchors_h34.extend([f"{w}", f"concept: {w}", f"; {w}"])
+
+        # Filter out exact 9 seen compound names for H51 Regime 2 (In-Domain Interpolation!)
+        interp_keep_idx = [i for i, pr in enumerate(anchors_h34) if not any(v in pr for v in domain_vars_seen)]
+        # Probe prompts for measuring exact In-Subspace Energy of seen vs unseen test vars
+        probe_seen = [f"; {v}" for v in domain_vars_seen] + [f"field {v}" for v in domain_vars_seen]
+        probe_unseen = [f"; {v}" for v in domain_vars_unseen] + [f"field {v}" for v in domain_vars_unseen]
+
+        # H46 operator anchors
+        rng_o = np.random.default_rng(123)
+        op_words = [
+            "addition", "subtraction", "maximum", "minimum", "sum", "difference",
+            "product", "ratio", "average", "plus", "minus", "times", "divide",
+            "add", "subtract", "multiply", "larger", "smaller", "total", "delta",
+            "mean", "median", "modulo", "power", "remainder", "quotient",
+            "increase", "decrease", "combine", "compare", "highest", "lowest",
+            "greater", "lesser", "compute", "evaluate", "count", "scale",
+        ]
+        op_prefs = ["", "Step 1: t = ", "Step 2: result = ", "Operation: ", "a=10; b=5. Step 1: t = ", "x=42; y=17. Step 2: result = ", "; ", "apply "]
+        anchors_h46 = []
+        for _ in range(1800):
+            anchors_h46.append(f"{op_prefs[int(rng_o.integers(0, len(op_prefs)))]}{op_words[int(rng_o.integers(0, len(op_words)))]}")
+        for w in list(export_taxonomy_anchors())[:400]:
+            anchors_h46.extend([f"{w}", f"Step 1: t = {w}", f"Step 2: result = {w}"])
+
+        donors_spec = [
+            ("mistral", "mistralai/Mistral-7B-Instruct-v0.3"),
+            ("phi35", "microsoft/Phi-3.5-mini-instruct"),
+        ]
+        # Extract donor representations first
+        d_cache: Dict[str, Dict[str, object]] = {}
+        for d_name, d_hf in donors_spec:
+            print(f"\n[H51/53/54-DONOR] Extracting {d_name} ({d_hf}, L16)...", flush=True)
+            tok_d = AutoTokenizer.from_pretrained(d_hf)
+            if tok_d.pad_token_id is None:
+                tok_d.pad_token_id = tok_d.eos_token_id
+            m_d = AutoModelForCausalLM.from_pretrained(d_hf, dtype=torch.bfloat16, device_map=dev if dev == "cuda" else None, use_kernels=False)
+            if dev != "cuda":
+                m_d = m_d.to(dev)
+            m_d.eval()
+
+            X_h34 = _extract_multi(m_d, tok_d, anchors_h34, [16])[16]
+            X_h46 = _extract_multi(m_d, tok_d, anchors_h46, [16])[16]
+            X_pr_seen = _extract_multi(m_d, tok_d, probe_seen, [16])[16]
+            X_pr_unseen = _extract_multi(m_d, tok_d, probe_unseen, [16])[16]
+
+            def _ext_var_spans(t_list):
+                all_s = []
+                with torch.no_grad():
+                    for t in t_list:
+                        ctx_s = t["ctx_l4"]
+                        enc_f = tok_d(ctx_s, return_tensors="pt", return_offsets_mapping=True, add_special_tokens=False)
+                        offs = enc_f["offset_mapping"][0].tolist()
+                        hs = m_d(input_ids=enc_f["input_ids"].to(dev), output_hidden_states=True, use_cache=False).hidden_states[16][0].detach().cpu().float().numpy()
+                        sps = []
+                        for m_re in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", ctx_s):
+                            s0, s1 = m_re.start(), m_re.end()
+                            tidxs = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s0) < min(a1, s1)]
+                            if tidxs:
+                                sps.append(hs[tidxs])
+                        all_s.append(sps)
+                return all_s
+
+            def _ext_op_spans(o1k: str, o2k: str):
+                all_o = []
+                with torch.no_grad():
+                    for t in tasks_h46:
+                        txt = f"{t['p0']}{t[o1k]}{t['p1']}{t[o2k]}{t['p2']}"
+                        s1_0 = len(t["p0"])
+                        s1_1 = s1_0 + len(t[o1k])
+                        s2_0 = s1_1 + len(t["p1"])
+                        s2_1 = s2_0 + len(t[o2k])
+                        enc_f = tok_d(txt, return_tensors="pt", return_offsets_mapping=True, add_special_tokens=False)
+                        offs = enc_f["offset_mapping"][0].tolist()
+                        hs = m_d(input_ids=enc_f["input_ids"].to(dev), output_hidden_states=True, use_cache=False).hidden_states[16][0].detach().cpu().float().numpy()
+                        i1 = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s1_0) < min(a1, s1_1)]
+                        i2 = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s2_0) < min(a1, s2_1)]
+                        all_o.append((hs[i1], hs[i2]))
+                return all_o
+
+            d_cache[d_name] = {
+                "X_h34": X_h34, "X_h46": X_h46,
+                "X_pr_seen": X_pr_seen, "X_pr_unseen": X_pr_unseen,
+                "spans_h34": _ext_var_spans(tasks_h34),
+                "spans_h35": _ext_var_spans(tasks_h35),
+                "spans_h46_orig": _ext_op_spans("op1", "op2"),
+                "spans_h46_both": _ext_op_spans("sw1", "sw2"),
+            }
+            del m_d
+            gc.collect()
+            torch.cuda.empty_cache()
+
+        # Load Recipient Qwen3-1.7B ONCE and run H51, H53, H54!
+        r_hf = "Qwen/Qwen3-1.7B"
+        print(f"\n[H51/53/54-RECIP] Loading {r_hf}...", flush=True)
+        tok_r = AutoTokenizer.from_pretrained(r_hf)
+        if tok_r.pad_token_id is None:
+            tok_r.pad_token_id = tok_r.eos_token_id
+        m_r = AutoModelForCausalLM.from_pretrained(r_hf, dtype=torch.bfloat16).to(dev)
+        m_r.eval()
+
+        Y_h34 = _extract_multi(m_r, tok_r, anchors_h34, [0, 1, 8])
+        Y_h46 = _extract_multi(m_r, tok_r, anchors_h46, [0, 1])
+        Y_pr_seen = _extract_multi(m_r, tok_r, probe_seen, [1])[1]
+        Y_pr_unseen = _extract_multi(m_r, tok_r, probe_unseen, [1])[1]
+
+        pre_chat, suf_chat = _chat_wrap_affixes(tok_r)
+        E_r = m_r.get_input_embeddings()
+        pre_chat_e = E_r(tok_r(pre_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if pre_chat else torch.empty((1, 0, m_r.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        suf_chat_e = E_r(tok_r(suf_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if suf_chat else torch.empty((1, 0, m_r.config.hidden_size), dtype=torch.bfloat16, device=dev)
+        pad_id = tok_r.pad_token_id if tok_r.pad_token_id is not None else tok_r.eos_token_id
+        pad_tok_emb = E_r(torch.tensor([[pad_id]], device=dev))[0]
+        gen_bs = max(1, args.batch_size)
+
+        def _eval_var_tasks(t_list, donor_sps_list, W1, mux, muy1, W0, muy0, is_null: bool = False, only_last_tok: bool = False, W8=None, muy8=None) -> Tuple[int, int]:
+            items = []
+            for ti, t in enumerate(t_list):
+                ctx_s = t["ctx_l4"]
+                q_s = "\n" + t["q_l4"]
+                d_sps = donor_sps_list[ti]
+                if is_null and len(d_sps) >= 2:
+                    d_sps = [d_sps[-1]] + d_sps[:-1]
+                parts_e = [pre_chat_e]
+                hook_sps1, hook_sps8 = [], []
+                cur_pos = pre_chat_e.shape[1]
+                last_end = 0
+                sp_i = 0
+                for m_re in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", ctx_s):
+                    if m_re.start() > last_end:
+                        lit = ctx_s[last_end : m_re.start()]
+                        lit_e = E_r(tok_r(lit, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                        parts_e.append(lit_e)
+                        cur_pos += lit_e.shape[1]
+                    raw_sp = d_sps[sp_i][-1:] if only_last_tok else d_sps[sp_i]
+                    sp_i += 1
+                    h1 = torch.from_numpy((raw_sp.astype(np.float64) - mux) @ W1 + muy1).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    h0 = torch.from_numpy((raw_sp.astype(np.float64) - mux) @ W0 + muy0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                    parts_e.append(h0)
+                    hook_sps1.append((cur_pos, h1))
+                    if W8 is not None and muy8 is not None:
+                        h8 = torch.from_numpy((raw_sp.astype(np.float64) - mux) @ W8 + muy8).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                        hook_sps8.append((cur_pos, h8))
+                    cur_pos += h0.shape[1]
+                    last_end = m_re.end()
+                tail_e = E_r(tok_r(ctx_s[last_end:] + q_s, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                parts_e.append(tail_e)
+                parts_e.append(suf_chat_e)
+                items.append((t, torch.cat(parts_e, dim=1), hook_sps1, hook_sps8))
+
+            ok_orig, ok_sw = 0, 0
+            for bs in range(0, len(items), gen_bs):
+                chunk = items[bs : bs + gen_bs]
+                ml = max(it[1].shape[1] for it in chunk)
+                bsz = len(chunk)
+                d_t = chunk[0][1].shape[2]
+                padded = pad_tok_emb.view(1, 1, d_t).expand(bsz, ml, d_t).clone()
+                amask = torch.zeros((bsz, ml), dtype=torch.long, device=dev)
+                bs1, bs8 = [], []
+                for bi, (_t, em, s1, s8) in enumerate(chunk):
+                    off = ml - em.shape[1]
+                    padded[bi, off:, :] = em[0]
+                    amask[bi, off:] = 1
+                    bs1.append([(off + p, v) for p, v in s1])
+                    bs8.append([(off + p, v) for p, v in s8])
+
+                def _mk_hk(bsp_list):
+                    def _hk(_m, _in, out):
+                        hs = out[0] if isinstance(out, tuple) else out
+                        if hs.shape[1] > 1:
+                            hs = hs.clone()
+                            for bi, sps in enumerate(bsp_list):
+                                for p, v in sps:
+                                    hs[bi, p : p + v.shape[1], :] = v[0]
+                            return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                        return out
+                    return _hk
+
+                hdls = [m_r.model.layers[0].register_forward_hook(_mk_hk(bs1))]
+                if W8 is not None:
+                    hdls.append(m_r.model.layers[7].register_forward_hook(_mk_hk(bs8)))
+                try:
+                    with torch.no_grad():
+                        gen = m_r.generate(inputs_embeds=padded, attention_mask=amask, max_new_tokens=64, do_sample=False, pad_token_id=pad_id)
+                finally:
+                    for h in hdls:
+                        h.remove()
+                for bi, (t, _em, _s1, _s8) in enumerate(chunk):
+                    ans = tok_r.decode(gen[bi], skip_special_tokens=True)
+                    if match_number(ans, t["ans"]):
+                        ok_orig += 1
+                    if is_null and "shifted_ans" in t and match_number(ans, str(t["shifted_ans"])):
+                        ok_sw += 1
+            return ok_orig, ok_sw
+
+        def _eval_h46_rank(op_spans_list, W1, mux, muy1, W0, muy0, ans_key: str) -> int:
+            items = []
+            for ti, t in enumerate(tasks_h46):
+                sp1, sp2 = op_spans_list[ti]
+                e0 = E_r(tok_r(t["p0"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                e1 = E_r(tok_r(t["p1"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                e2 = E_r(tok_r(t["p2"], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                h1_1 = torch.from_numpy((sp1.astype(np.float64) - mux) @ W1 + muy1).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                h1_0 = torch.from_numpy((sp1.astype(np.float64) - mux) @ W0 + muy0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                h2_1 = torch.from_numpy((sp2.astype(np.float64) - mux) @ W1 + muy1).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                h2_0 = torch.from_numpy((sp2.astype(np.float64) - mux) @ W0 + muy0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                pos1 = pre_chat_e.shape[1] + e0.shape[1]
+                pos2 = pos1 + h1_0.shape[1] + e1.shape[1]
+                full_e = torch.cat([pre_chat_e, e0, h1_0, e1, h2_0, e2, suf_chat_e], dim=1)
+                items.append((t, full_e, [(pos1, h1_1), (pos2, h2_1)]))
+
+            ok_cnt = 0
+            for bs in range(0, len(items), gen_bs):
+                chunk = items[bs : bs + gen_bs]
+                ml = max(it[1].shape[1] for it in chunk)
+                bsz = len(chunk)
+                d_t = chunk[0][1].shape[2]
+                padded = pad_tok_emb.view(1, 1, d_t).expand(bsz, ml, d_t).clone()
+                amask = torch.zeros((bsz, ml), dtype=torch.long, device=dev)
+                bsp = []
+                for bi, (_t, em, sps) in enumerate(chunk):
+                    off = ml - em.shape[1]
+                    padded[bi, off:, :] = em[0]
+                    amask[bi, off:] = 1
+                    bsp.append([(off + p, v) for p, v in sps])
+
+                def _hk46(_m, _in, out):
+                    hs = out[0] if isinstance(out, tuple) else out
+                    if hs.shape[1] > 1:
+                        hs = hs.clone()
+                        for bi, sps in enumerate(bsp):
+                            for p, v in sps:
+                                hs[bi, p : p + v.shape[1], :] = v[0]
+                        return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                    return out
+
+                hdl = m_r.model.layers[0].register_forward_hook(_hk46)
+                try:
+                    with torch.no_grad():
+                        gen = m_r.generate(inputs_embeds=padded, attention_mask=amask, max_new_tokens=160, do_sample=False, pad_token_id=pad_id)
+                finally:
+                    hdl.remove()
+                for bi, (t, _em, _sps) in enumerate(chunk):
+                    ans = tok_r.decode(gen[bi], skip_special_tokens=True)
+                    if _match_final_num_54(ans, t[ans_key]):
+                        ok_cnt += 1
+            return ok_cnt
+
+        res_h51: Dict[str, object] = {}
+        res_h53: Dict[str, object] = {}
+        res_h54: Dict[str, object] = {}
+
+        for d_name, _ in donors_spec:
+            dc = d_cache[d_name]
+            X34 = dc["X_h34"]
+            X46 = dc["X_h46"]
+
+            # --- H51: Convex-Hull Generalization Law ---
+            W1_cal, mux_c, muy1_c, vh_cal = _fit_pk_rank(X34, Y_h34[1], drop_pc1=True, rank_r=0)
+            W0_cal, _, muy0_c, _ = _fit_pk_rank(X34, Y_h34[0], drop_pc1=True, rank_r=0)
+            W1_int, mux_i, muy1_i, vh_int = _fit_pk_rank(X34[interp_keep_idx], Y_h34[1][interp_keep_idx], drop_pc1=True, rank_r=0)
+            W0_int, _, muy0_i, _ = _fit_pk_rank(X34[interp_keep_idx], Y_h34[0][interp_keep_idx], drop_pc1=True, rank_r=0)
+
+            def _subspace_stats(X_pr, Y_pr, W1, mux, muy1, vh_tr):
+                Xc = X_pr.astype(np.float64) - mux
+                Yc = Y_pr.astype(np.float64) - muy1
+                V256 = vh_tr[:256, :].T
+                V64 = vh_tr[:64, :].T
+                e256 = float(np.mean(np.sum((Xc @ V256) ** 2, axis=1) / np.maximum(np.sum(Xc ** 2, axis=1), 1e-12)))
+                e64 = float(np.mean(np.sum((Xc @ V64) ** 2, axis=1) / np.maximum(np.sum(Xc ** 2, axis=1), 1e-12)))
+                pred = Xc @ W1
+                ccos = float(np.mean(np.sum(pred * Yc, axis=1) / ((np.linalg.norm(pred, axis=1) * np.linalg.norm(Yc, axis=1)) + 1e-12)))
+                return round(e64, 4), round(e256, 4), round(ccos, 4)
+
+            e64_c, e256_c, cc_c = _subspace_stats(dc["X_pr_seen"], Y_pr_seen, W1_cal, mux_c, muy1_c, vh_cal)
+            e64_i, e256_i, cc_i = _subspace_stats(dc["X_pr_seen"], Y_pr_seen, W1_int, mux_i, muy1_i, vh_int)
+            e64_e, e256_e, cc_e = _subspace_stats(dc["X_pr_unseen"], Y_pr_unseen, W1_cal, mux_c, muy1_c, vh_cal)
+
+            ok_c, _ = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=False)
+            n_c, sw_c = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=True)
+            ok_i, _ = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_int, mux_i, muy1_i, W0_int, muy0_i, is_null=False)
+            n_i, sw_i = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_int, mux_i, muy1_i, W0_int, muy0_i, is_null=True)
+            ok_e, _ = _eval_var_tasks(tasks_h35, dc["spans_h35"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=False)
+            n_e, sw_e = _eval_var_tasks(tasks_h35, dc["spans_h35"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=True)
+
+            res_h51[f"{d_name}_to_qwen3"] = {
+                "calibrated_seen": {"energy_64": e64_c, "energy_256": e256_c, "val_cCos": cc_c, "ok": ok_c, "rate": round(ok_c / args.n_tasks, 4), "null_rate": round(n_c / args.n_tasks, 4), "swap_rate": round(sw_c / args.n_tasks, 4)},
+                "interp_unseen_compound": {"n_train": len(interp_keep_idx), "energy_64": e64_i, "energy_256": e256_i, "val_cCos": cc_i, "ok": ok_i, "rate": round(ok_i / args.n_tasks, 4), "null_rate": round(n_i / args.n_tasks, 4), "swap_rate": round(sw_i / args.n_tasks, 4)},
+                "extrap_unseen_domain": {"energy_64": e64_e, "energy_256": e256_e, "val_cCos": cc_e, "ok": ok_e, "rate": round(ok_e / args.n_tasks, 4), "null_rate": round(n_e / args.n_tasks, 4), "swap_rate": round(sw_e / args.n_tasks, 4)},
+            }
+            print(f"[H51 {d_name}->qwen3] Calib: E256={e256_c:.3f} cCos={cc_c:.3f} acc={ok_c/2:.1f}% (sw={sw_c/2:.1f}%) | Interp(0% exact): E256={e256_i:.3f} cCos={cc_i:.3f} acc={ok_i/2:.1f}% (sw={sw_i/2:.1f}%) | Extrap(H35): E256={e256_e:.3f} cCos={cc_e:.3f} acc={ok_e/2:.1f}% (sw={sw_e/2:.1f}%)", flush=True)
+
+            # --- H53: Vivien p.6 "Earlier Tokens" Test (1-Token End vs Full Span vs Multi-Layer L1+L8) ---
+            W8_cal, _, muy8_c, _ = _fit_pk_rank(X34, Y_h34[8], drop_pc1=True, rank_r=0)
+            ok_1tok, _ = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=False, only_last_tok=True)
+            n_1tok, sw_1tok = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=True, only_last_tok=True)
+            ok_ml, _ = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=False, only_last_tok=False, W8=W8_cal, muy8=muy8_c)
+            n_ml, sw_ml = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_cal, mux_c, muy1_c, W0_cal, muy0_c, is_null=True, only_last_tok=False, W8=W8_cal, muy8=muy8_c)
+            res_h53[f"{d_name}_to_qwen3"] = {
+                "end_token_only_1tok": {"ok": ok_1tok, "rate": round(ok_1tok / args.n_tasks, 4), "null_rate": round(n_1tok / args.n_tasks, 4), "swap_rate": round(sw_1tok / args.n_tasks, 4)},
+                "full_multitoken_span": {"ok": ok_c, "rate": round(ok_c / args.n_tasks, 4), "null_rate": round(n_c / args.n_tasks, 4), "swap_rate": round(sw_c / args.n_tasks, 4)},
+                "multilayer_L1_and_L8": {"ok": ok_ml, "rate": round(ok_ml / args.n_tasks, 4), "null_rate": round(n_ml / args.n_tasks, 4), "swap_rate": round(sw_ml / args.n_tasks, 4)},
+            }
+            print(f"[H53 {d_name}->qwen3] 1-Token={ok_1tok/2:.1f}% (sw={sw_1tok/2:.1f}%) | Full-Span={ok_c/2:.1f}% (sw={sw_c/2:.1f}%) | Multi-Layer(L1+L8)={ok_ml/2:.1f}% (sw={sw_ml/2:.1f}%)", flush=True)
+
+            # --- H54: Effective Dimension Rank-Sweep r in [8, 16, 32, 64, 128, 256, 512, 1024, full] (Data-Bus H34 vs Control-Bus H46) ---
+            ranks = [8, 16, 32, 64, 128, 256, 512, 1024, 0]
+            sweep_pair: Dict[str, Dict[str, float]] = {}
+            for r_val in ranks:
+                r_key = "full" if r_val == 0 else f"r_{r_val}"
+                W1_d, mux_d, muy1_d, _ = _fit_pk_rank(X34, Y_h34[1], drop_pc1=True, rank_r=r_val)
+                W0_d, _, muy0_d, _ = _fit_pk_rank(X34, Y_h34[0], drop_pc1=True, rank_r=r_val)
+                ok_d, _ = _eval_var_tasks(tasks_h34, dc["spans_h34"], W1_d, mux_d, muy1_d, W0_d, muy0_d, is_null=False)
+
+                W1_o, mux_o, muy1_o, _ = _fit_pk_rank(X46, Y_h46[1], drop_pc1=True, rank_r=r_val)
+                W0_o, _, muy0_o, _ = _fit_pk_rank(X46, Y_h46[0], drop_pc1=True, rank_r=r_val)
+                ok_o = _eval_h46_rank(dc["spans_h46_orig"], W1_o, mux_o, muy1_o, W0_o, muy0_o, "ans_orig")
+                ok_o_sw = _eval_h46_rank(dc["spans_h46_both"], W1_o, mux_o, muy1_o, W0_o, muy0_o, "ans_both")
+                sweep_pair[r_key] = {
+                    "h34_data_bus_rate": round(ok_d / args.n_tasks, 4),
+                    "h46_control_bus_rate": round(ok_o / args.n_tasks, 4),
+                    "h46_dual_swap_rate": round(ok_o_sw / args.n_tasks, 4),
+                }
+                print(f"  [H54 {d_name}->qwen3 {r_key:6s}] Data-Bus(H34)={ok_d/2:5.1f}% | Control-Bus(H46)={ok_o/2:5.1f}% (Dual-Swap={ok_o_sw/2:5.1f}%)", flush=True)
+            res_h54[f"{d_name}_to_qwen3"] = sweep_pair
+
+        summary = {
+            "experiment": "H51_H53_H54_Suite",
+            "n_tasks": args.n_tasks, "seed": args.seed,
+            "h51_convex_hull": res_h51,
+            "h53_span_vs_multilayer": res_h53,
+            "h54_rank_sweep": res_h54,
+            "elapsed_s": round(time.perf_counter() - t0, 1),
+        }
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h52_arch_break:
+        # H52: Architecture Break — Pure State-Space Model (Falcon-Mamba-7B-Instruct, 0 Attention layers)
+        # and 30B Sparse MoE (Qwen3-30B-A3B, 128 experts, 18x scale)
+        #  1) Full layer-by-layer r90=1 / top1_var spectrum scan (causal test: is PC1 a Softmax-Attention artifact?)
+        #  2) Cross-architecture functional PlatosKey (raw vs. Drop-PC1) transfer on H34 (N=200) into dense Qwen3-1.7B & Mistral-7B
+        def _gpu_svd_52(mat: np.ndarray, full_uv: bool = True):
+            t_mat = torch.from_numpy(np.ascontiguousarray(mat, dtype=np.float32)).to(dev)
+            if full_uv:
+                u, s, vh = torch.linalg.svd(t_mat, full_matrices=False)
+                return u.cpu().numpy().astype(np.float64), s.cpu().numpy().astype(np.float64), vh.cpu().numpy().astype(np.float64)
+            return torch.linalg.svdvals(t_mat).cpu().numpy().astype(np.float64)
+
+        def _fit_pk_52(X_mat: np.ndarray, Y_mat: np.ndarray, drop_pc1: bool) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+            mu_x = X_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            mu_y = Y_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            Xc = X_mat.astype(np.float64) - mu_x
+            Yc = Y_mat.astype(np.float64) - mu_y
+            sv = _gpu_svd_52(Xc, full_uv=False)
+            t1 = float((sv[0] ** 2) / max(float(np.sum(sv ** 2)), 1e-300))
+            if drop_pc1:
+                _, _, vh1 = _gpu_svd_52(Xc, full_uv=True)
+                v1 = vh1[0:1, :]
+                D_p = np.eye(Xc.shape[1], dtype=np.float64) - (v1.T @ v1)
+                Xw = Xc @ D_p
+            else:
+                D_p = np.eye(Xc.shape[1], dtype=np.float64)
+                Xw = Xc
+            u, _, vh = _gpu_svd_52(Xw.T @ Yc, full_uv=True)
+            R = u @ vh
+            s_rms = float(np.linalg.norm(Yc, ord="fro") / max(float(np.linalg.norm(Xw, ord="fro")), 1e-12))
+            W = s_rms * (D_p @ R)
+            return W, mu_x, mu_y, t1
+
+        tasks_h34, _ = build_h20_level4_suite(h31_mode="three_var_select", n_tasks=args.n_tasks, seed=args.seed, unseen_vars=False)
+        rng_a = np.random.default_rng(123)
+        terms = [
+            "sampling_rate_hz", "config_slot", "power_limit_w", "chest_cm", "sleeve_cm",
+            "fabric_gsm", "quorum_seats", "veto_days", "fiscal_cap_eur",
+            "frequency", "pressure", "buffer", "signal", "filter", "gain",
+            "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+            "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+        ]
+        prefixes = ["", "; ", "field ", "variable ", "param: ", "x=10; ", "a=42; ", "spec "]
+        base_words = [
+            "frequency", "pressure", "buffer", "signal", "filter", "gain",
+            "delay", "depth", "power", "limit", "width", "height", "budget", "mandate",
+            "voltage", "current", "temp", "mass", "alpha", "beta", "omega", "delta",
+            "rate", "slot", "chest", "sleeve", "fabric", "quorum", "veto", "fiscal", "cap",
+            "hz", "cm", "gsm", "days", "seats", "eur", "w",
+        ]
+        id_targets = []
+        for t_name in terms:
+            parts = t_name.split("_")
+            for p_i in range(1, len(parts) + 1):
+                id_targets.append("_".join(parts[:p_i]))
+        id_targets = list(dict.fromkeys(id_targets))
+        anchors_h34 = []
+        for _ in range(1400):
+            anchors_h34.append(f"{prefixes[int(rng_a.integers(0, len(prefixes)))]}{id_targets[int(rng_a.integers(0, len(id_targets)))]}")
+        for _ in range(1800):
+            anchors_h34.append(f"{prefixes[int(rng_a.integers(0, len(prefixes)))]}{base_words[int(rng_a.integers(0, len(base_words)))]}_{base_words[int(rng_a.integers(0, len(base_words)))]}")
+        for w in list(export_taxonomy_anchors())[:300]:
+            anchors_h34.extend([f"{w}", f"concept: {w}", f"; {w}"])
+
+        scan_subset = anchors_h34[:800]  # includes pos-0 single-token anchors & prefixed anchors
+        arch_donors = [
+            ("falcon_mamba_7b", "tiiuae/falcon-mamba-7b-instruct", 32),
+            ("olmoe_1b_7b", "allenai/OLMoE-1B-7B-0125-Instruct", 8),
+            ("qwen3_30b_moe", "Qwen/Qwen3-30B-A3B", 24),
+        ]
+        if args.h52_only:
+            arch_donors = [x for x in arch_donors if x[0] == args.h52_only]
+        spectrum_results: Dict[str, object] = {}
+        donor_data: Dict[str, Dict[str, object]] = {}
+
+        for d_name, d_hf, L_mid in arch_donors:
+            print(f"\n[H52-DONOR] Loading {d_name} ({d_hf}, mid L{L_mid})...", flush=True)
+            tok_d = AutoTokenizer.from_pretrained(d_hf, use_fast=True)
+            if tok_d.pad_token_id is None:
+                tok_d.pad_token_id = tok_d.eos_token_id
+            dm_arg = "auto" if ("30b" in d_name and dev == "cuda") else (dev if dev == "cuda" else None)
+            mm_arg = {0: "48GiB", "cpu": "48GiB"} if dm_arg == "auto" else None
+            m_d = AutoModelForCausalLM.from_pretrained(d_hf, dtype=torch.bfloat16, device_map=dm_arg, max_memory=mm_arg, use_kernels=False)
+            if dev != "cuda":
+                m_d = m_d.to(dev)
+            m_d.eval()
+            in_dev = next(m_d.parameters()).device
+
+            # 1) Full layer-by-layer spectrum scan on 800 anchors (checking if r90=1 occurs!)
+            old_ps = tok_d.padding_side
+            tok_d.padding_side = "right"
+            layer_chunks: Optional[Dict[int, List[np.ndarray]]] = None
+            pos0_flags: List[bool] = []
+            with torch.no_grad():
+                for st in range(0, len(scan_subset), 32):
+                    enc = tok_d(scan_subset[st : st + 32], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(in_dev), enc["attention_mask"].to(in_dev)
+                    out = m_d(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    pos0_flags.extend((lidx == 0).cpu().tolist())
+                    ar = torch.arange(inp.shape[0], device=in_dev)
+                    if layer_chunks is None:
+                        layer_chunks = {li: [] for li in range(len(out.hidden_states))}
+                    for li in range(len(out.hidden_states)):
+                        hs_li = out.hidden_states[li]
+                        layer_chunks[li].append(hs_li[ar.to(hs_li.device), lidx.to(hs_li.device), :].detach().cpu().float().numpy())
+            tok_d.padding_side = old_ps
+
+            layer_spec = []
+            r90_eq_1_layers = []
+            for li in sorted(layer_chunks.keys()):
+                M_l = np.concatenate(layer_chunks[li], axis=0).astype(np.float64)
+                Mc = M_l - M_l.mean(axis=0, keepdims=True)
+                sv = _gpu_svd_52(Mc, full_uv=False)
+                ev = (sv ** 2) / max(float(np.sum(sv ** 2)), 1e-300)
+                t1 = float(ev[0])
+                r90 = int(np.searchsorted(np.cumsum(ev), 0.90) + 1)
+                if r90 == 1:
+                    r90_eq_1_layers.append(li)
+                layer_spec.append({"layer": li, "top1_var": round(t1, 5), "r90": r90, "sv1": round(float(sv[0]), 2)})
+            max_t1_row = max(layer_spec, key=lambda x: x["top1_var"])
+            n_pos0 = sum(pos0_flags)
+            spectrum_results[d_name] = {
+                "hf_id": d_hf, "n_layers": len(layer_spec) - 1, "hidden_size": int(M_l.shape[1]),
+                "n_scan_anchors": len(scan_subset), "n_pos0_anchors": n_pos0,
+                "r90_eq_1_layers": r90_eq_1_layers, "max_top1_layer": max_t1_row,
+                "mid_layer_row": layer_spec[L_mid], "layers": layer_spec,
+            }
+            print(f"  [H52-SCAN {d_name}] n_layers={len(layer_spec)-1}, d={M_l.shape[1]}, n_pos0={n_pos0} | r90==1 count={len(r90_eq_1_layers)} {r90_eq_1_layers[:5]}..{r90_eq_1_layers[-3:] if r90_eq_1_layers else []} | max_top1={max_t1_row['top1_var']*100:.2f}% at L{max_t1_row['layer']} (r90={max_t1_row['r90']}) | L{L_mid}: top1={layer_spec[L_mid]['top1_var']*100:.2f}% (r90={layer_spec[L_mid]['r90']})", flush=True)
+
+            # 2) Extract full 3,488 anchors at L_mid + 200 H34 task spans
+            old_ps = tok_d.padding_side
+            tok_d.padding_side = "right"
+            mid_chunks = []
+            with torch.no_grad():
+                for st in range(0, len(anchors_h34), 32):
+                    enc = tok_d(anchors_h34[st : st + 32], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(in_dev), enc["attention_mask"].to(in_dev)
+                    out = m_d(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    hs_mid = out.hidden_states[L_mid]
+                    ar = torch.arange(inp.shape[0], device=hs_mid.device)
+                    mid_chunks.append(hs_mid[ar, lidx.to(hs_mid.device), :].detach().cpu().float().numpy())
+            tok_d.padding_side = old_ps
+            X_mid = np.concatenate(mid_chunks, axis=0)
+
+            spans_mid = []
+            with torch.no_grad():
+                for t in tasks_h34:
+                    ctx_s = t["ctx_l4"]
+                    enc_f = tok_d(ctx_s, return_tensors="pt", return_offsets_mapping=True, add_special_tokens=False)
+                    offs = enc_f["offset_mapping"][0].tolist()
+                    hs = m_d(input_ids=enc_f["input_ids"].to(in_dev), output_hidden_states=True, use_cache=False).hidden_states[L_mid][0].detach().cpu().float().numpy()
+                    sps = []
+                    for m_re in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", ctx_s):
+                        s0, s1 = m_re.start(), m_re.end()
+                        tidxs = [i for i, (a0, a1) in enumerate(offs) if a1 > a0 and max(a0, s0) < min(a1, s1)]
+                        if tidxs:
+                            sps.append(hs[tidxs])
+                    spans_mid.append(sps)
+
+            donor_data[d_name] = {"X_mid": X_mid, "spans_mid": spans_mid, "L_mid": L_mid}
+            del m_d
+            gc.collect()
+            torch.cuda.empty_cache()
+
+        # 3) Evaluate Cross-Architecture Transfer into Dense Recipients (Qwen3-1.7B & Mistral-7B)
+        recips_52 = [
+            ("qwen3", "Qwen/Qwen3-1.7B"),
+            ("mistral", "mistralai/Mistral-7B-Instruct-v0.3"),
+        ]
+        transfer_results: Dict[str, object] = {}
+        p_rng = np.random.default_rng(123)
+        perm_52 = p_rng.permutation(len(anchors_h34))
+        tr_52 = perm_52[: int(0.9 * len(anchors_h34))].tolist()
+        va_52 = perm_52[int(0.9 * len(anchors_h34)) :].tolist()
+
+        for r_name, r_hf in recips_52:
+            print(f"\n[H52-RECIP] Loading dense recipient {r_name} ({r_hf})...", flush=True)
+            tok_r = AutoTokenizer.from_pretrained(r_hf)
+            if tok_r.pad_token_id is None:
+                tok_r.pad_token_id = tok_r.eos_token_id
+            m_r = AutoModelForCausalLM.from_pretrained(r_hf, dtype=torch.bfloat16).to(dev)
+            m_r.eval()
+
+            old_ps = tok_r.padding_side
+            tok_r.padding_side = "right"
+            y0_c, y1_c = [], []
+            with torch.no_grad():
+                for st in range(0, len(anchors_h34), 64):
+                    enc = tok_r(anchors_h34[st : st + 64], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(dev), enc["attention_mask"].to(dev)
+                    out = m_r(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    ar = torch.arange(inp.shape[0], device=dev)
+                    y0_c.append(out.hidden_states[0][ar, lidx, :].detach().cpu().float().numpy())
+                    y1_c.append(out.hidden_states[1][ar, lidx, :].detach().cpu().float().numpy())
+            tok_r.padding_side = old_ps
+            Y0_r = np.concatenate(y0_c, axis=0)
+            Y1_r = np.concatenate(y1_c, axis=0)
+
+            pre_chat, suf_chat = _chat_wrap_affixes(tok_r)
+            E_r = m_r.get_input_embeddings()
+            pre_chat_e = E_r(tok_r(pre_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if pre_chat else torch.empty((1, 0, m_r.config.hidden_size), dtype=torch.bfloat16, device=dev)
+            suf_chat_e = E_r(tok_r(suf_chat, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)) if suf_chat else torch.empty((1, 0, m_r.config.hidden_size), dtype=torch.bfloat16, device=dev)
+            pad_id = tok_r.pad_token_id if tok_r.pad_token_id is not None else tok_r.eos_token_id
+            pad_tok_emb = E_r(torch.tensor([[pad_id]], device=dev))[0]
+            gen_bs = max(1, args.batch_size)
+
+            def _eval_52(d_sps_all, W1, mux, muy1, W0, muy0, is_null: bool) -> Tuple[int, int]:
+                items = []
+                for ti, t in enumerate(tasks_h34):
+                    ctx_s = t["ctx_l4"]
+                    q_s = "\n" + t["q_l4"]
+                    d_sps = d_sps_all[ti]
+                    if is_null and len(d_sps) >= 2:
+                        d_sps = [d_sps[-1]] + d_sps[:-1]
+                    parts_e = [pre_chat_e]
+                    hook_sps = []
+                    cur_pos = pre_chat_e.shape[1]
+                    last_end = 0
+                    sp_i = 0
+                    for m_re in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", ctx_s):
+                        if m_re.start() > last_end:
+                            lit_e = E_r(tok_r(ctx_s[last_end : m_re.start()], return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                            parts_e.append(lit_e)
+                            cur_pos += lit_e.shape[1]
+                        raw_sp = d_sps[sp_i]
+                        sp_i += 1
+                        h1 = torch.from_numpy((raw_sp.astype(np.float64) - mux) @ W1 + muy1).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                        h0 = torch.from_numpy((raw_sp.astype(np.float64) - mux) @ W0 + muy0).unsqueeze(0).to(device=dev, dtype=torch.bfloat16)
+                        parts_e.append(h0)
+                        hook_sps.append((cur_pos, h1))
+                        cur_pos += h0.shape[1]
+                        last_end = m_re.end()
+                    tail_e = E_r(tok_r(ctx_s[last_end:] + q_s, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev))
+                    parts_e.append(tail_e)
+                    parts_e.append(suf_chat_e)
+                    items.append((t, torch.cat(parts_e, dim=1), hook_sps))
+
+                ok_o, ok_s = 0, 0
+                for bs in range(0, len(items), gen_bs):
+                    chunk = items[bs : bs + gen_bs]
+                    ml = max(it[1].shape[1] for it in chunk)
+                    bsz = len(chunk)
+                    d_t = chunk[0][1].shape[2]
+                    padded = pad_tok_emb.view(1, 1, d_t).expand(bsz, ml, d_t).clone()
+                    amask = torch.zeros((bsz, ml), dtype=torch.long, device=dev)
+                    bsp = []
+                    for bi, (_t, em, sps) in enumerate(chunk):
+                        off = ml - em.shape[1]
+                        padded[bi, off:, :] = em[0]
+                        amask[bi, off:] = 1
+                        bsp.append([(off + p, v) for p, v in sps])
+
+                    def _hk52(_m, _in, out):
+                        hs = out[0] if isinstance(out, tuple) else out
+                        if hs.shape[1] > 1:
+                            hs = hs.clone()
+                            for bi, sps in enumerate(bsp):
+                                for p, v in sps:
+                                    hs[bi, p : p + v.shape[1], :] = v[0]
+                            return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                        return out
+
+                    hdl = m_r.model.layers[0].register_forward_hook(_hk52)
+                    try:
+                        with torch.no_grad():
+                            gen = m_r.generate(inputs_embeds=padded, attention_mask=amask, max_new_tokens=64, do_sample=False, pad_token_id=pad_id)
+                    finally:
+                        hdl.remove()
+                    for bi, (t, _em, _sps) in enumerate(chunk):
+                        ans = tok_r.decode(gen[bi], skip_special_tokens=True)
+                        if match_number(ans, t["ans"]):
+                            ok_o += 1
+                        if is_null and "shifted_ans" in t and match_number(ans, str(t["shifted_ans"])):
+                            ok_s += 1
+                return ok_o, ok_s
+
+            for d_name, _, _ in arch_donors:
+                X_d = donor_data[d_name]["X_mid"]
+                sps_d = donor_data[d_name]["spans_mid"]
+                for drop_flag in [False, True]:
+                    mode_lbl = "drop_pc1" if drop_flag else "raw"
+                    W1, mux, muy1, t1_d = _fit_pk_52(X_d[tr_52], Y1_r[tr_52], drop_pc1=drop_flag)
+                    W0, _, muy0, _ = _fit_pk_52(X_d[tr_52], Y0_r[tr_52], drop_pc1=drop_flag)
+                    pred_v = (X_d[va_52].astype(np.float64) - mux) @ W1
+                    yc_v = Y1_r[va_52].astype(np.float64) - muy1
+                    vccos = float(np.mean(np.sum(pred_v * yc_v, axis=1) / ((np.linalg.norm(pred_v, axis=1) * np.linalg.norm(yc_v, axis=1)) + 1e-12)))
+                    ok_l4, _ = _eval_52(sps_d, W1, mux, muy1, W0, muy0, is_null=False)
+                    ok_nu, ok_sw = _eval_52(sps_d, W1, mux, muy1, W0, muy0, is_null=True)
+                    pkey = f"{d_name}_to_{r_name}_{mode_lbl}"
+                    transfer_results[pkey] = {
+                        "donor_top1_var": round(t1_d, 4), "val_cCos": round(vccos, 4),
+                        "ok": ok_l4, "rate": round(ok_l4 / args.n_tasks, 4), "ci95": list(_wilson_ci95(ok_l4, args.n_tasks)),
+                        "null_ok": ok_nu, "null_rate": round(ok_nu / args.n_tasks, 4),
+                        "swap_ok": ok_sw, "swap_rate": round(ok_sw / args.n_tasks, 4),
+                    }
+                    print(f"  [H52-XFER] {pkey:34s} | val_cCos={vccos:.4f} | acc={ok_l4:3d}/200 ({ok_l4/2:5.1f}%) | null={ok_nu:2d}/200 ({ok_nu/2:4.1f}%) | swap={ok_sw:3d}/200 ({ok_sw/2:5.1f}%)", flush=True)
+
+            del m_r
+            gc.collect()
+            torch.cuda.empty_cache()
+
+        summary = {
+            "experiment": "H52_Architecture_Break_Mamba_and_30B_MoE",
+            "n_tasks": args.n_tasks, "seed": args.seed,
+            "spectrum_scans": spectrum_results,
+            "transfer_results": transfer_results,
             "elapsed_s": round(time.perf_counter() - t0, 1),
         }
         if args.json_out:

@@ -1,0 +1,204 @@
+{
+  "experiment": "H52_Architecture_Break_Mamba_and_30B_MoE",
+  "n_tasks": 200,
+  "seed": 42,
+  "spectrum_scans": {
+    "olmoe_1b_7b": {
+      "hf_id": "allenai/OLMoE-1B-7B-0125-Instruct",
+      "n_layers": 16,
+      "hidden_size": 2048,
+      "n_scan_anchors": 800,
+      "n_pos0_anchors": 60,
+      "r90_eq_1_layers": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "max_top1_layer": {
+        "layer": 4,
+        "top1_var": 0.99914,
+        "r90": 1,
+        "sv1": 447.69
+      },
+      "mid_layer_row": {
+        "layer": 8,
+        "top1_var": 0.99765,
+        "r90": 1,
+        "sv1": 455.44
+      },
+      "layers": [
+        {
+          "layer": 0,
+          "top1_var": 0.06399,
+          "r90": 35,
+          "sv1": 2.39
+        },
+        {
+          "layer": 1,
+          "top1_var": 0.06813,
+          "r90": 47,
+          "sv1": 2.56
+        },
+        {
+          "layer": 2,
+          "top1_var": 0.86938,
+          "r90": 6,
+          "sv1": 26.39
+        },
+        {
+          "layer": 3,
+          "top1_var": 0.99912,
+          "r90": 1,
+          "sv1": 385.8
+        },
+        {
+          "layer": 4,
+          "top1_var": 0.99914,
+          "r90": 1,
+          "sv1": 447.69
+        },
+        {
+          "layer": 5,
+          "top1_var": 0.99893,
+          "r90": 1,
+          "sv1": 453.48
+        },
+        {
+          "layer": 6,
+          "top1_var": 0.99859,
+          "r90": 1,
+          "sv1": 453.4
+        },
+        {
+          "layer": 7,
+          "top1_var": 0.99821,
+          "r90": 1,
+          "sv1": 455.57
+        },
+        {
+          "layer": 8,
+          "top1_var": 0.99765,
+          "r90": 1,
+          "sv1": 455.44
+        },
+        {
+          "layer": 9,
+          "top1_var": 0.99692,
+          "r90": 1,
+          "sv1": 482.84
+        },
+        {
+          "layer": 10,
+          "top1_var": 0.99584,
+          "r90": 1,
+          "sv1": 539.59
+        },
+        {
+          "layer": 11,
+          "top1_var": 0.99362,
+          "r90": 1,
+          "sv1": 571.53
+        },
+        {
+          "layer": 12,
+          "top1_var": 0.98845,
+          "r90": 1,
+          "sv1": 581.93
+        },
+        {
+          "layer": 13,
+          "top1_var": 0.98279,
+          "r90": 1,
+          "sv1": 581.61
+        },
+        {
+          "layer": 14,
+          "top1_var": 0.97453,
+          "r90": 1,
+          "sv1": 581.33
+        },
+        {
+          "layer": 15,
+          "top1_var": 0.96131,
+          "r90": 1,
+          "sv1": 557.8
+        },
+        {
+          "layer": 16,
+          "top1_var": 0.15484,
+          "r90": 73,
+          "sv1": 747.61
+        }
+      ]
+    }
+  },
+  "transfer_results": {
+    "olmoe_1b_7b_to_qwen3_raw": {
+      "donor_top1_var": 0.9951,
+      "val_cCos": 0.2936,
+      "ok": 11,
+      "rate": 0.055,
+      "ci95": [
+        0.031,
+        0.0958
+      ],
+      "null_ok": 5,
+      "null_rate": 0.025,
+      "swap_ok": 14,
+      "swap_rate": 0.07
+    },
+    "olmoe_1b_7b_to_qwen3_drop_pc1": {
+      "donor_top1_var": 0.9951,
+      "val_cCos": 0.752,
+      "ok": 149,
+      "rate": 0.745,
+      "ci95": [
+        0.6804,
+        0.8004
+      ],
+      "null_ok": 3,
+      "null_rate": 0.015,
+      "swap_ok": 121,
+      "swap_rate": 0.605
+    },
+    "olmoe_1b_7b_to_mistral_raw": {
+      "donor_top1_var": 0.9951,
+      "val_cCos": 0.3475,
+      "ok": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.0188
+      ],
+      "null_ok": 2,
+      "null_rate": 0.01,
+      "swap_ok": 0,
+      "swap_rate": 0.0
+    },
+    "olmoe_1b_7b_to_mistral_drop_pc1": {
+      "donor_top1_var": 0.9951,
+      "val_cCos": 0.7437,
+      "ok": 123,
+      "rate": 0.615,
+      "ci95": [
+        0.546,
+        0.6797
+      ],
+      "null_ok": 6,
+      "null_rate": 0.03,
+      "swap_ok": 53,
+      "swap_rate": 0.265
+    }
+  },
+  "elapsed_s": 573.9
+}

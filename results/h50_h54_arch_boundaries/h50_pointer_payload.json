@@ -1,0 +1,97 @@
+{
+  "experiment": "H50_Pointer_vs_Payload",
+  "seed": 42,
+  "results": {
+    "mistral_to_qwen3": {
+      "layers": {
+        "src_mid": 14,
+        "src_late": 26,
+        "tgt_mid": 12,
+        "tgt_late": 22
+      },
+      "donor_top1_var": {
+        "mid": 0.3524,
+        "late": 0.2563
+      },
+      "condA_stored_pointer": {
+        "n_both_known": 29,
+        "entity_mid_ok": 2,
+        "entity_mid_rate": 0.069,
+        "final_late_ok": 4,
+        "final_late_rate": 0.1379
+      },
+      "condB_novel_word_payload_blind": {
+        "donor_native_ok": 80,
+        "recip_blind_ok": 0,
+        "entity_mid_ok": 0,
+        "entity_mid_rate": 0.0,
+        "final_mid_ok": 0,
+        "final_mid_rate": 0.0,
+        "final_late_ok": 0,
+        "final_late_rate": 0.0,
+        "final_late_swap_new_ok": 0,
+        "final_late_swap_new_rate": 0.0,
+        "final_late_swap_orig_leak": 0
+      },
+      "condC_novel_num_payload_blind": {
+        "donor_native_ok": 80,
+        "recip_blind_ok": 0,
+        "entity_mid_ok": 0,
+        "entity_mid_rate": 0.0,
+        "final_mid_ok": 0,
+        "final_mid_rate": 0.0,
+        "final_late_ok": 0,
+        "final_late_rate": 0.0,
+        "final_late_swap_new_ok": 0,
+        "final_late_swap_new_rate": 0.0,
+        "final_late_swap_orig_leak": 0
+      }
+    },
+    "qwen3_14b_to_mistral": {
+      "layers": {
+        "src_mid": 18,
+        "src_late": 34,
+        "tgt_mid": 14,
+        "tgt_late": 26
+      },
+      "donor_top1_var": {
+        "mid": 0.3085,
+        "late": 0.2304
+      },
+      "condA_stored_pointer": {
+        "n_both_known": 28,
+        "entity_mid_ok": 13,
+        "entity_mid_rate": 0.4643,
+        "final_late_ok": 7,
+        "final_late_rate": 0.25
+      },
+      "condB_novel_word_payload_blind": {
+        "donor_native_ok": 80,
+        "recip_blind_ok": 0,
+        "entity_mid_ok": 0,
+        "entity_mid_rate": 0.0,
+        "final_mid_ok": 0,
+        "final_mid_rate": 0.0,
+        "final_late_ok": 46,
+        "final_late_rate": 0.575,
+        "final_late_swap_new_ok": 42,
+        "final_late_swap_new_rate": 0.525,
+        "final_late_swap_orig_leak": 2
+      },
+      "condC_novel_num_payload_blind": {
+        "donor_native_ok": 80,
+        "recip_blind_ok": 0,
+        "entity_mid_ok": 0,
+        "entity_mid_rate": 0.0,
+        "final_mid_ok": 0,
+        "final_mid_rate": 0.0,
+        "final_late_ok": 0,
+        "final_late_rate": 0.0,
+        "final_late_swap_new_ok": 0,
+        "final_late_swap_new_rate": 0.0,
+        "final_late_swap_orig_leak": 0
+      }
+    }
+  },
+  "elapsed_s": 446.1
+}
