@@ -6,7 +6,7 @@
   <img src="assets/h47_gpa_shared_space.png" width="98%" alt="Ein gemeinsamer 1536-D GPA-Raum über 5 Instruct-Modelle (H47)" />
 </p>
 
-Unabhängige empirische Folgestudie (`28.11.–23.12.2026`; Falsifikationsreihe `H1`–`H54`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
+Unabhängige empirische Folgestudie (`28.11.–23.12.2026`; Falsifikationsreihe `H1`–`H56b`) zu Stanford Hazy Researchs [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau und Ré, 2026).
 
 Vermessen über **7 offene Instruct-Familien / 3 Architektur-Paradigmen (`1.7B`–`14B`, dichte Transformer + `64`-Experten-Sparse-MoE + reines Mamba-SSM mit `0` Attention-Schichten, `BPE ↔ SentencePiece`)** mit Stanfords exakter, gradientenfreier **`PlatosKey`**-Abbildung (Gl. 1, semi-orthogonales Procrustes in `float64` mit Frobenius-RMS-Skala $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) unter harten kausalen Counterfactual-Kontrollen (`N = 200`, `seed = 42`).
 
@@ -24,6 +24,7 @@ Vermessen über **7 offene Instruct-Familien / 3 Architektur-Paradigmen (`1.7B`�
 | **Warum < 100 % & Multi-Hop-Kanal (S. 8)** | **`H49a`, `H49b`** | Rotationsinvariante Parallaxe (`Kruskal Stress-1 = 0,098–0,212`, `Ridge` lässt `41–45 %` nicht-linearen L2-Rest); **`55,6–75,5 %`** der `H34`-Fehler sind Eigenfehler des Empfängers (nur `5,5–14,5 %` reine Brückenfehler). Ein **linearer 10-Hop-Ring** hält (`89,5 % → 88,7 %` 1-NN), aber **echte nicht-lineare Transformer-Durchläufe (`L1..L16`)** lassen analoge Zustände in 3 Hops kollabieren (`1-NN: 82,3 % → 21,8 %`, `H34: 60 % → 17 %`), während **diskretes Einrasten** den Drift auf **`0,0 pp`** hält (`1-NN: 88,7 %`, `H34: 48,0 %`). | **Begrenzt + Fix** |
 | **Jenseits dichter Transformer: Reines SSM & Sparse MoE (S. 5/8)** | **`H52`** | **Reines Mamba-SSM** (`Falcon-Mamba-7B-Instruct`, `64` SSM-Schichten, **`0` Attention**) hat **`0/64` `r90 = 1`-Schichten** (`L32 top1 = 12,4 %`) und überträgt **roh** in gefrorene Transformer (`Qwen3`: **`75,5 %`** roh → **`82,5 %`** `+Drop-PC1`, Swap `71,5 %`; `Mistral`: **`71,5 %`** roh). **`64`-Experten-Sparse-MoE** (`OLMoE-1B-7B`, Softmax-Attention) zeigt `13/16` `r90 = 1`-Schichten (`99,9 %`) und springt von `5,5 % / 0,0 %` auf **`74,5 % / 61,5 %`** mit `Drop-PC1`. | **Architekturunabhängig** |
 | **Pointer vs. Payload, Konvexe Hülle, Span & Low-Rank-Bus (S. 6–8)** | **`H50`, `H51`, `H53`, `H54`** | **Pointer ≠ Payload (`H50`):** Mittlere Entity-Schicht = nur Pointer (`46,4 %` gespeichert vs. `0 %` blind); späte Schicht (`L34→L26`) trägt neue `1`-Token-Wörter (`57,5 %`, Swap `52,5 %` vs. `0 %` blind), aber `0 %` bei 2-stelligen Zahlen. **Konvexe Hülle (`H51`):** Domänen-Interpolation hält bei `0 %` exakten Begriffen (`56–79 %`, Swap `65–72 %`); Fremddomäne bricht ein (`3,5–5,5 %`). **Frühere Tokens (`H53`):** Full-Span schlägt `1`-Token um **`+31–33 pp`** (`L1+L8` schadet). **Low-Rank-Bus (`H54`):** `r = 64–256` trägt `91–100 %`; PCA-Entrauschen erreicht Peak `81,0 %` (`r = 128`) & `60,0 %` 2-Hop (`r = 1024`). | **Bewährt + Begrenzt** |
+| **Abstrakte Verhaltens-Schemas & 60-Token-Steuerungsgrenze** | **`H55`, `H56`, `H56b`** | Über `4 × 2` indirekte Handlungsmuster (`0` Zielwort-Leaks, `EN` + Zero-Shot `DE`) zeigt **`H55`** **`97,9–100,0 %`** `1-NN`, **`87,5–89,1 %`** blinde `1`-Token-Weichenstellung (Baseline `12,5 %`) und **`0,980–0,997`** Out-of-Pattern-AUROC (`Qwen3-14B` & reines SSM `Falcon-Mamba-7B`). Freie **60-Token-Folgesätze** im blinden `Mistral-7B` (**`H56`/`H56b`**) zeigen die exakte Grenze eines einzelnen Vektors: spätes `L26` kollabiert (`0,0–4,2 %`); persistentes `L16` steigt monoton bis zum Knie **`α = 1,0`** (**`44,8 %`** für beide Geber bei `99–100 %` Kohärenz vs. `76,0 %` nativ) und bricht bei **`α = 1,5`** in eine **Kohärenz-Klippe** (`77,1 %`, Schleifen/Wortbrüche); Swap gegen realen Prompt bleibt schwach (`15,6–25,0 %` vs. `43,8–62,5 %` Old-Leak). | **Bewährt + Begrenzt** |
 | **Harte Grenzen & Nullbefunde** | **`H35`, `H40`, `H48`** | Ungesehene Bezeichner (`0 %` Überlappung) scheitern bei allen Methoden (`4–8 %`, `H35`); schmaler Engpass `4096 → 2048 → 3072` fällt auf `14,5 %` (`H40`); Dark-Memory scheitert bei `n_train = 88 << d = 5120` (`H48`, `0/5`, bestätigt `n > d`). | **Falsifiziert / Begrenzt** |
 
 ---
@@ -126,7 +127,23 @@ Alle Rohdaten liegen unter [`results/h50_h54_arch_boundaries/`](results/h50_h54_
 
 ---
 
-## Teil 6 — Ehrliche Grenzen, Falsifikationen & DDD-Architektur
+## Teil 6 — Jenseits von Faktenabruf: Abstrakte Verhaltens-Schemas & die 60-Token-Steuerungsgrenze (`H55`–`H56b`)
+
+<p align="center">
+  <img src="assets/h55_h56_behavioral_schemas_pareto.png" width="98%" alt="Abstrakte Verhaltens-Schemas (H55) vs. 60-Token-Steuerung und Alpha-Pareto-Grenze (H56-H56b)" />
+</p>
+
+Alle Rohdaten liegen unter [`results/h55_h56_behavioral_schemas/`](results/h55_h56_behavioral_schemas/). Getestet über `4 × 2 = 8` indirekte menschliche Interaktions-Schemas ohne jedes Zielwort im Text (`0` Leaks; Mikro `refusal`/`apology`, Meso `brewing`/`tidying`, Arbeit `debugging`/`reviewing`, Makro `bonding`/`bargaining`; `192` EN + `64` Zero-Shot-DE + `48` Out-of-Pattern-Szenen):
+
+1. **Was ein einzelner Vektor zuverlässig trägt (`H55`, späte Schicht):** `Qwen3-14B → Mistral-7B` erreicht **`100,0 %` EN / `100,0 %` DE** `1-NN`, **`87,5 %` EN / `89,1 %` DE / `87,5 %` Swap** blinde `1`-Token-Weichenstellung (Baseline `12,5 %`) und **AUROC `0,980–0,997`** bei gestörten/fremden Szenen; `Falcon-Mamba-7B (0 Attn) → Qwen3-1.7B` erreicht **`97,9 %` EN / `89,1 %` DE** `1-NN` und **AUROC `0,929`** (gebrochen).
+2. **Wo derselbe einzelne Vektor bricht (`H56` & `H56b`, 60 freie Tokens im völlig blinden `Mistral-7B` ohne Szene/Liste):**
+   - Spätes `1`-Token-Patching (`L26`) kollabiert auf **`0,0–4,2 %`** (bestätigt `H50`: `L26` kippt nur Token `1`).
+   - Persistente Mittel-Schicht-Steuerung (`L16`, `α ∈ {0.0, 0.25, 0.5, 0.75, 1.0, 1.5}`) steigt für **beide Geber (`Qwen3-14B` und reines SSM `Falcon-Mamba-7B`)** monoton auf **`44,8 %`** beim stabilen Knie **`α = 1,0`** (`99–100 %` Kohärenz vs. `76,0 %` nativ; z. B. schreibt das blinde `Mistral-7B` aus einem Mamba-Vektor spontan über *„the aroma of freshly brewed coffee... pouring dark liquid into a waiting cup“* bzw. *„developer creates a test case... raises a pull request“*).
+   - Ab **`α = 1,5`** fällt die Kohärenz abrupt auf **`77,1 %`** (Wiederholungsschleifen und Satz-Kollisionen wie *„hot water and honey she steeped in the kettap“*), und beim Counterfactual-Swap überstimmt der reale Prompt im KV-Cache den Einzelvektor (`43,8–62,5 %` Old-Leak vs. `15,6–25,0 %` Übernahme — bestätigt `H53`).
+
+---
+
+## Teil 7 — Ehrliche Grenzen, Falsifikationen & DDD-Architektur
 
 1. **Zero-Shot-Grenze (`H35` / `H36b` / `H38b`):** Auf 9 ungesehenen Bezeichnern (`0 %` Überlappung) fallen **alle** Methoden auf **`4,0–8,0 %`**.
 2. **Breiten-Engpass (`H40`):** `Mistral (4096) → Qwen3 (2048) → Phi-3.5 (3072)` fällt auf **`14,5 %`**.
@@ -135,9 +152,9 @@ Alle Rohdaten liegen unter [`results/h50_h54_arch_boundaries/`](results/h50_h54_
 
 ---
 
-## Teil 7 — Reproduktion & Lizenz
+## Teil 8 — Reproduktion & Lizenz
 
-Hardware: **NVIDIA DGX Spark (GB10, 128 GB Unified Memory)** (`bfloat16` Gewichte, `float64` SVD/Procrustes, Greedy-Decoding, `seed = 42`, `rng = 123`). Alle vollständigen CLI-Aufrufe, die Lean-4-Beweisnotiz und der komplette Hypothesen-Index (`H16`–`H54`) stehen in der englischen [README.md](README.md) und den Roh-JSONs unter [`results/`](results/).
+Hardware: **NVIDIA DGX Spark (GB10, 128 GB Unified Memory)** (`bfloat16` Gewichte, `float64` SVD/Procrustes, Greedy-Decoding, `seed = 42`, `rng = 123`). Alle vollständigen CLI-Aufrufe, die Lean-4-Beweisnotiz und der komplette Hypothesen-Index (`H16`–`H56b`) stehen in der englischen [README.md](README.md) und den Roh-JSONs unter [`results/`](results/).
 
 Aufbauend auf: Vivien Cheng, Jerry Liu, Stuart H. Sul, Yasa Baig, Morris Yau, Christopher Ré (2026), *Plato's Key: The Shared Geometry of Language Models* (`https://github.com/HazyResearch/platos-key`).  
 Autor: Asvet Jasari (Technische Fakultät, CAU Kiel — unabhängige empirische Studie). Veröffentlicht unter der [MIT-Lizenz](LICENSE).

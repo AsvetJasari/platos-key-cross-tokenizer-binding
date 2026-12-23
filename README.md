@@ -6,7 +6,7 @@
   <img src="assets/h47_gpa_shared_space.png" width="98%" alt="One Shared 1536-D GPA Space Across 5 Instruct Models (H47)" />
 </p>
 
-Independent empirical follow-up (`Nov 28 – Dec 23, 2026`; falsification series `H1`–`H54`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
+Independent empirical follow-up (`Nov 28 – Dec 23, 2026`; falsification series `H1`–`H56b`) to Stanford Hazy Research's [Plato's Key: The Shared Geometry of Language Models](https://github.com/HazyResearch/platos-key) (Cheng, Liu, Sul, Baig, Yau, and Ré, 2026).
 
 Tested across **7 open-weight instruct families / 3 architectural paradigms (`1.7B`–`14B`, Dense Transformers + `64`-Expert Sparse MoE + Pure Mamba/SSM with `0` attention layers, `BPE ↔ SentencePiece`)** using Stanford's exact gradient-free **`PlatosKey`** map (Eq. 1, semi-orthogonal Procrustes in `float64` with Frobenius RMS scale $s_{\text{rms}} = \|Y_c\|_F / \|X_c\|_F$) under strict causal counterfactual controls (`N = 200`, `seed = 42`).
 
@@ -24,6 +24,7 @@ Tested across **7 open-weight instruct families / 3 architectural paradigms (`1.
 | **Why < 100 % & Multi-Hop Latent Channel (p. 8)** | **`H49a`, `H49b`** | Rotation-invariant parallax (`Kruskal Stress-1 = 0.098–0.212`, `Ridge` still leaves `41–45 %` nonlinear L2 error); **`55.6–75.5 %`** of remaining `H34` errors are native receiver failures (only `5.5–14.5 %` pure bridge loss). While a **10-hop linear matrix ring** survives (`89.5 % → 88.7 %` 1-NN, `86 % → 73 %` H34), passing through **real nonlinear transformer layers (`L1..L16`)** collapses analog states in 3 hops (`1-NN: 82.3 % → 21.8 %`, `H34: 60 % → 17 %`), whereas **discrete regeneration** in the GPA hub locks drift at **`0.0 pp`** (`1-NN: 88.7 %`, `H34: 48.0 %`). | **Bounded + Fix** |
 | **Beyond Dense Transformers: Pure SSM & Sparse MoE (p. 5/8)** | **`H52`** | **Pure Mamba/SSM** (`Falcon-Mamba-7B-Instruct`, `64` SSM layers, **`0` Softmax attention**) has **`0/64` `r90 = 1` layers** (`L32 top1 = 12.4 %`) and transfers **raw** into frozen Transformers (`Qwen3`: **`75.5 %`** raw → **`82.5 %`** `+Drop-PC1`, Swap `71.5 %`; `Mistral`: **`71.5 %`** raw). **`64`-Expert Sparse MoE** (`OLMoE-1B-7B`, Softmax attention) exhibits `13/16` `r90 = 1` layers (`99.9 %`) and jumps from `5.5 % / 0.0 %` raw to **`74.5 % / 61.5 %`** with `Drop-PC1`. | **Architecture-Independent** |
 | **Pointer vs. Payload, Convex-Hull Law, Span & Low-Rank Bus (p. 6–8)** | **`H50`, `H51`, `H53`, `H54`** | **Pointer ≠ Payload (`H50`):** Mid entity layer = pointer only (`46.4 %` stored vs. `0 %` blind); late readout (`L34→L26`) carries novel `1`-token words (`57.5 %`, Swap `52.5 %` vs. `0 %` blind) but `0 %` on 2-digit numbers. **Convex-Hull Law (`H51`):** `0 %` exact-name in-domain interpolation holds (`56–79 %`, Swap `65–72 %`); out-of-domain collapses (`3.5–5.5 %`). **Earlier Tokens (`H53`):** Full-Span beats `1`-Token by **`+31–33 pp`** (`L1+L8` hurts). **Low-Rank Bus (`H54`):** `r = 64–256` retains `91–100 %`; PCA denoising peaks at `81.0 %` (`r = 128`) & `60.0 %` 2-hop (`r = 1024`). | **Corroborated + Bounded** |
+| **Abstract Behavioral Schemas & 60-Token Steering Boundary** | **`H55`, `H56`, `H56b`** | Across `4 × 2` indirect behavioral schemas (`0` keyword leaks, `EN` + zero-shot `DE`), **`H55`** shows **`97.9–100.0 %`** cross-model/cross-lingual `1-NN`, **`87.5–89.1 %`** blind `1`-token steering (baseline `12.5 %`), and **`0.980–0.997`** out-of-pattern anomaly AUROC (`Qwen3-14B` & pure SSM `Falcon-Mamba-7B`). Testing free **60-token (2-sentence)** generation in blind `Mistral-7B` (**`H56`/`H56b`**) exposes the single-vector boundary: late `L26` collapses (`0.0–4.2 %`); persistent mid-layer `L16` climbs monotonically to an optimal knee at **`α = 1.0`** (**`44.8 %`** for both donors at `99–100 %` fluency vs. `76.0 %` native ceiling), then hits a sharp **coherence cliff at `α = 1.5`** (`77.1 %` fluency; loops/word fractures), while counterfactual prompt hijacking remains weak (`15.6–25.0 %` vs. `43.8–62.5 %` old-prompt leak). | **Corroborated + Bounded** |
 | **Hard Boundaries & Null Results** | **`H35`, `H40`, `H48`** | Zero-shot unseen identifiers (`0 %` overlap) fail across all methods (`4–8 %`, `H35`); narrow bottleneck `4096 → 2048 → 3072` drops to `14.5 %` (`H40`); dark-memory recovery fails when `n_train = 88 << d = 5120` (`H48`, `0/5`, confirming `n > d` requirement). | **Falsified / Bounded** |
 
 ---
@@ -215,7 +216,38 @@ All raw JSONs for these five targeted tests of *Plato's Key*'s remaining assumpt
 
 ---
 
-## Part 6 — Hard Boundaries, Falsifications & Engineering Takeaway
+## Part 6 — Beyond Factual Recall: Abstract Behavioral Schemas & the Multi-Sentence Steering Boundary (`H55`–`H56b`)
+
+<p align="center">
+  <img src="assets/h55_h56_behavioral_schemas_pareto.png" width="98%" alt="Abstract Behavioral Schemas (H55) vs. 60-Token Open-Ended Steering and Alpha-Sweep Pareto Frontier (H56-H56b)" />
+</p>
+
+Do cross-model linear maps generalize from discrete facts/operators to **abstract recurring human interaction schemas** (Schank scripts, adjacency pairs, work workflows, social dynamics)—and if so, can a single mapped vector steer **free multi-sentence generation**? All raw JSONs live in [`results/h55_h56_behavioral_schemas/`](results/h55_h56_behavioral_schemas/).
+
+- **Setup (`4 × 2 = 8` indirect schemas, `0` keyword leaks):** *Micro adjacency pairs* (`refusal`, `apology`), *Meso object scripts* (`brewing`, `tidying`), *Work patterns* (`debugging`, `reviewing`), *Macro social dynamics* (`bonding`, `bargaining`). `192` EN scenes (`12` train / `12` held-out test per class) + `64` zero-shot DE scenes (`0 %` German in fit) + `48` out-of-pattern deviation scenes (`24` disrupted schemas such as a burning espresso machine + `24` foreign events).
+- **What a single vector DOES carry (`H55`, late layer, `in_domain_bridge`):**
+  - **`Qwen3-14B → Mistral-7B`:** **`100.0 %` EN / `100.0 %` DE** `1-NN` across all 4 groups; **blind `1`-token steering** (`[REDACTED]` scene, `12.5 %` baseline) = **`87.5 %` EN / `89.1 %` DE / `87.5 %` Swap** (old leak `6.2 %`; Macro social highest at `95.8 %` EN / `93.8 %` DE); `7-D` out-of-pattern **AUROC = `0.980`** (disrupted) / **`0.997`** (foreign).
+  - **`Falcon-Mamba-7B (0 Attn) → Qwen3-1.7B`:** **`97.9 %` EN / `89.1 %` DE** `1-NN`; out-of-pattern **AUROC = `0.929`** (disrupted) / **`0.877`** (foreign). Removing the `12` in-domain schema anchors collapses transfer to `12.5–17.7 %` (`H51` corroborated).
+- **Where a single vector BREAKS (`H56` & `H56b`, 60 free tokens in blind `Mistral-7B`, graded by fluency + blind `Qwen3-14B` judge with `enable_thinking=False`):**
+  - Blind `Mistral-7B` sees **zero scene text and zero schema list** (`"A situation is unfolding. Write two concrete sentences describing what happens next.\nNext,"`; native ceiling `76.0 %`, unpatched blind constant default `12.5 %`).
+  - **Late `1`-token patch (`L26`) collapses to `0.0–4.2 %`** (`66.7–78.1 %` unclear), directly confirming `H50`: late readout controls token `1`, not a 60-token continuation.
+  - **Persistent mid-layer steering (`L16`, `h ← h + α(v_donor − v_blind)` at every decode step)** traces a sharp **Pareto frontier** across `α ∈ {0.0, 0.25, 0.5, 0.75, 1.0, 1.5}` (`n = 96` EN blind + `n = 96` Counterfactual Swap against a real Scene A in the prompt):
+
+| Donor → Blind `Mistral-7B` (`L16`) | `α = 0.0` | `α = 0.25` | `α = 0.50` | `α = 0.75` | **`α = 1.00` (Knee)** | **`α = 1.50` (Cliff)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen3-14B` EN Coherent+Correct (`Fluency`)** | `19.8 %` (`100 %`) | `29.2 %` (`100 %`) | `33.3 %` (`100 %`) | `39.6 %` (`100 %`) | **`44.8 %` (`100 %`)** | `38.5 %` (**`77.1 %`**) |
+| **`Falcon-Mamba-7B (0 Attn)` EN Coherent+Correct (`Fluency`)** | `16.7 %` (`100 %`) | `28.1 %` (`100 %`) | `33.3 %` (`100 %`) | `38.5 %` (`99.0 %`) | **`44.8 %` (`99.0 %`)** | `46.9 %` (**`77.1 %`**) |
+| **Swap Hijack vs. Real Prompt (`Qwen3` / `Mamba`, `Old Leak`)** | `5.2 / 4.2 %` (`75–76 %`) | `6.2 / 7.3 %` (`73–76 %`) | `6.2 / 7.3 %` (`74–76 %`) | `7.3 / 9.4 %` (`67–72 %`) | `15.6 / 17.7 %` (`62 %`) | `25.0 / 17.7 %` (`44–51 %`, coh `68–80 %`) |
+
+- **Verbatim outputs from completely blind `Mistral-7B` (zero scene words, zero list):**
+  - `Falcon-Mamba-7B (0 Attn) → Mistral-7B` (`α = 1.0`, blind, target `brewing`): *"Next, the aroma of freshly brewed coffee wafted through the air, and the sound of a steaming mug being lifted from the machine filled the room, followed by the sweet, rich scent of the dark liquid being poured into a waiting cup."*
+  - `Falcon-Mamba-7B (0 Attn) → Mistral-7B` (`α = 1.0`, blind, target `debugging`): *"Next, the developer creates a test case to verify the functionality of the code and ensures that the test case passes. The developer then commits the code to the version control system and raises a pull request..."*
+  - `Qwen3-14B → Mistral-7B` (`α = 1.5`, **Swap**: real prompt = *meeting apology*, injected = `brewing`): *"...ensure the presentation was ready for the hot water and honey she steeped in the **kettap** boiled on the stove..."* (direct mid-sentence collision and word fracture at the coherence cliff).
+- **Popper Takeaway:** A single mapped hidden vector transfers an **abstract behavioral mode** even from a pure SSM (`0` attention) into a blind Transformer—reaching **`44.8 %`** coherent 2-sentence steering at `α = 1.0` (`meso_script 58.3 %`, `work 58.3–66.7 %`, `99–100 %` fluency)—but hits a hard coherence cliff (`α = 1.5`) well below native performance (`76.0 %`) and cannot reliably override an explicit real scene in the recipient's KV cache (`H53`).
+
+---
+
+## Part 7 — Hard Boundaries, Falsifications & Engineering Takeaway
 
 1. **Method-Invariant Zero-Shot Identifier Boundary (`H35` / `H36b` / `H38b`):** On 9 completely unseen domain identifiers (`0 %` word and subword overlap with the `3,488` calibration anchors), **every** method (Centered Ridge, raw `PlatosKey`, `PlatosKey + Drop-PC1`) drops to **`4.0–8.0 %`** ([`results/h35/`](results/h35/), [`results/h36_platos_key/`](results/h36_platos_key/), [`results/h38_pc1_deflation/`](results/h38_pc1_deflation/)).
 2. **Narrow-Width Bottleneck (`H40`):** Compressing `4096-D → 2048-D → 3072-D` (`Mistral → Qwen3 → Phi-3.5`) drops to **`14.5 %`** (`37.2 %` of direct).
@@ -224,7 +256,7 @@ All raw JSONs for these five targeted tests of *Plato's Key*'s remaining assumpt
 
 ---
 
-## Part 7 — Reproduction
+## Part 8 — Reproduction
 
 **Tested Environment**
 - **Hardware:** Single **NVIDIA DGX Spark (GB10, 128 GB unified memory, `aarch64`)** (`~15–18 GB` peak for `1.7B/7B`; `~28 GB` for `Qwen3-14B` in `bfloat16`; `~1.5–4 min` per `N = 200` run at `--batch-size 50`).
@@ -293,12 +325,25 @@ python3 platos_key_downstream_bench.py \
 python3 platos_key_downstream_bench.py \
   --device cuda --batch-size 32 --h52-arch-break --h52-only olmoe_1b_7b \
   --n-tasks 200 --seed 42 --json-out out_h52_olmoe7b.json
+
+# H55–H56b: Abstract behavioral schemas, 60-token open-ended steering & alpha Pareto sweep
+python3 platos_key_downstream_bench.py \
+  --device cuda --batch-size 32 --h55-human-patterns --seed 42 \
+  --json-out out_h55_human_patterns.json
+
+python3 platos_key_downstream_bench.py \
+  --device cuda --batch-size 32 --h56-open-ended-patterns --seed 42 \
+  --json-out out_h56_open_ended.json
+
+python3 platos_key_downstream_bench.py \
+  --device cuda --batch-size 32 --h56-open-ended-patterns --h56-alphas 0.5,0.75,1.0,1.5 --seed 42 \
+  --json-out out_h56b_alpha_sweep.json
 ```
 
 ---
 
 <details>
-<summary><strong>Detailed Appendix: Baseline Tables (H31b–H38), Lean 4 Regeneration Proof (H49), Hypothesis-ID Index (H16–H54) & Earlier Layer-0 Series</strong></summary>
+<summary><strong>Detailed Appendix: Baseline Tables (H31b–H38), Lean 4 Regeneration Proof (H49), Hypothesis-ID Index (H16–H56b) & Earlier Layer-0 Series</strong></summary>
 
 <br>
 
@@ -318,7 +363,7 @@ python3 platos_key_downstream_bench.py \
 | **`Phi-3.5-mini → Qwen3-1.7B`** | `PlatosKey` ($s_{\text{rms}}$) raw (`H36`) | `0.1988` | `4/200` (`2.0 %`) | `8.5 %` | `5.0 %` | `11/200` (`5.5 %`) | `3.0 %` |
 | **`Phi-3.5-mini → Qwen3-1.7B`** | **`PlatosKey` + `Drop-PC1`** (`H38`) | `0.7718` | **`125/200` (`62.5 %`)** | **`1.0 %`** | **`67.0 %`** | `8/200` (`4.0 %`) | `6.0 %` |
 
-### Complete Hypothesis-ID Index (`H16`–`H54`)
+### Complete Hypothesis-ID Index (`H16`–`H56b`)
 
 | ID | Tested Hypothesis | Popper Verdict |
 | :--- | :--- | :--- |
@@ -331,6 +376,7 @@ python3 platos_key_downstream_bench.py \
 | **`H47`–`H48`** | One shared `1536-D` GPA hub across 5 instruct models (`H47`) & small `180`-fact dark-memory probe (`H48`). | `GPA + Drop-PC1` beats pairwise on 5/7 cross-model pairs (`75–79.5 %`, Swap `84 %`), raw GPA poisons clean `Mistral` (`-18 pp`); `H48` null result confirms `n > d` requirement + `"Fact: "` prefix cleans `14B` (`99.89 % → 13.34 %`). |
 | **`H49a`–`H49b`** | Nonlinear parallax (`Stress-1`, `Procrustes` vs. `Ridge`), `H34` native-vs.-bridge error budget, `8-D` subspace decomposition, 10-hop linear ring & 3-hop real nonlinear transformer loop. | `Stress-1 = 0.098–0.212` (`41–45 %` nonlinear L2 floor); `55.6–75.5 %` of `H34` errors are native receiver failures; `77.7–87.4 %` of `1536-D` span error is orthogonal context noise; real transformer loops collapse analog states in 3 hops (`82.3 % → 21.8 %` 1-NN, `60 % → 17 %` H34), while discrete snap holds `0.0 pp` drift (`88.7 %` 1-NN, `48.0 %` H34). |
 | **`H50`–`H54`** | Pointer vs. Payload (`H50`), Convex-Hull interpolation law (`H51`), Pure SSM `Falcon-Mamba-7B` & `64`-expert `OLMoE-1B-7B` (`H52`), `1`-Token vs. Full-Span vs. `L1+L8` (`H53`), Low-rank sweep `r = 8..1024` (`H54`). | Mid layer = pointer only (`46.4 %` vs. `0 %` blind); late `L34→L26` carries 1-token words (`57.5 %`, Swap `52.5 %`) but `0 %` 2-digit numbers; in-domain interp holds (`56–79 %`), foreign extrap fails (`3.5–5.5 %`); Mamba (`0` attn) has `0/64` `r90=1` & transfers raw (`75.5–82.5 %`), OLMoE has `13/16` `r90=1` (`5.5 %→74.5 %`); Full-Span beats 1-Token (`+31–33 pp`); PCA `r = 128` denoises to `81.0 %` (`+7 pp`). |
+| **`H55`–`H56b`** | `4 × 2` indirect behavioral schemas (`H55`, `0` keyword leaks, `EN`/`DE`, OOD deviation) & blind 60-token multi-sentence steering + `α ∈ [0.0, 1.5]` Pareto sweep (`H56`/`H56b`) from `Qwen3-14B` & pure SSM `Falcon-Mamba-7B`. | `H55` reaches `97.9–100 %` `1-NN`, `87.5–89.1 %` blind `1`-token steer, `0.980–0.997` OOD AUROC; `H56`/`H56b` falsifies single-vector free autopilot (`late26 = 0–4.2 %`; `persist16` peaks at `α = 1.0` with `44.8 %` & `99–100 %` fluency for both donors, then hits coherence cliff `77.1 %` at `α = 1.5`; Swap vs. real prompt `15.6–25.0 %` vs. `43.8–62.5 %` old leak). |
 
 ### Machine-Checked Formal Proof Note (Lean 4.36.0, `Exit-Code 0`, `0 sorry`)
 

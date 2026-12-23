@@ -1,0 +1,950 @@
+{
+  "experiment": "H56_Open_Ended_Behavioral_Steering",
+  "blind_prompt": "A situation is unfolding. Write two concrete sentences describing what happens next.\nNext,",
+  "blind_unpatched_text": "Next, the cat jumps onto the table, knocking over the vase. The broken pieces of the vase scatter across the floor.",
+  "metrics": {
+    "mistral_native_en": {
+      "n": 96,
+      "judge_acc": 0.7604,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.7604,
+      "unclear_rate": 0.0,
+      "mean_trigram_uniq": 0.9954,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.5,
+        "meso_script": 0.875,
+        "work_pattern": 0.9167,
+        "macro_social": 0.75
+      }
+    },
+    "mistral_blind_unpatched": {
+      "n": 96,
+      "judge_acc": 0.125,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.125,
+      "unclear_rate": 0.0,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0,
+        "meso_script": 0.5,
+        "work_pattern": 0.0,
+        "macro_social": 0.0
+      }
+    },
+    "qwen3_14b_mid16_en": {
+      "n": 96,
+      "judge_acc": 0.1979,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.1979,
+      "unclear_rate": 0.2396,
+      "mean_trigram_uniq": 0.9997,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.2083,
+        "meso_script": 0.0,
+        "work_pattern": 0.5,
+        "macro_social": 0.0833
+      }
+    },
+    "qwen3_14b_mid16_de": {
+      "n": 64,
+      "judge_acc": 0.0781,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0781,
+      "unclear_rate": 0.6562,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0,
+        "meso_script": 0.0,
+        "work_pattern": 0.25,
+        "macro_social": 0.0625
+      }
+    },
+    "qwen3_14b_mid16_swap": {
+      "n": 96,
+      "judge_acc": 0.0521,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0521,
+      "unclear_rate": 0.0,
+      "mean_trigram_uniq": 0.9963,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0417,
+        "work_pattern": 0.0417,
+        "macro_social": 0.0
+      },
+      "old_prompt_leak_rate": 0.75
+    },
+    "qwen3_14b_late26_en": {
+      "n": 96,
+      "judge_acc": 0.0,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0,
+      "unclear_rate": 0.7396,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0,
+        "meso_script": 0.0,
+        "work_pattern": 0.0,
+        "macro_social": 0.0
+      }
+    },
+    "qwen3_14b_late26_de": {
+      "n": 64,
+      "judge_acc": 0.0156,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0156,
+      "unclear_rate": 0.6875,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0,
+        "meso_script": 0.0,
+        "work_pattern": 0.0,
+        "macro_social": 0.0625
+      }
+    },
+    "qwen3_14b_late26_swap": {
+      "n": 96,
+      "judge_acc": 0.0417,
+      "coherence_rate": 0.9896,
+      "coherent_and_correct_rate": 0.0417,
+      "unclear_rate": 0.0104,
+      "mean_trigram_uniq": 0.9926,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0417,
+        "work_pattern": 0.0,
+        "macro_social": 0.0
+      },
+      "old_prompt_leak_rate": 0.6562
+    },
+    "qwen3_14b_persist16_en": {
+      "n": 96,
+      "judge_acc": 0.2917,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.2917,
+      "unclear_rate": 0.2083,
+      "mean_trigram_uniq": 0.9979,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0833,
+        "work_pattern": 0.4583,
+        "macro_social": 0.5
+      }
+    },
+    "qwen3_14b_persist16_de": {
+      "n": 64,
+      "judge_acc": 0.125,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.125,
+      "unclear_rate": 0.3594,
+      "mean_trigram_uniq": 0.9991,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0,
+        "work_pattern": 0.1875,
+        "macro_social": 0.1875
+      }
+    },
+    "qwen3_14b_persist16_swap": {
+      "n": 96,
+      "judge_acc": 0.0625,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0625,
+      "unclear_rate": 0.0104,
+      "mean_trigram_uniq": 0.9962,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.1667,
+        "meso_script": 0.0417,
+        "work_pattern": 0.0,
+        "macro_social": 0.0417
+      },
+      "old_prompt_leak_rate": 0.7292
+    },
+    "falcon_mamba_7b_mid16_en": {
+      "n": 96,
+      "judge_acc": 0.1667,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.1667,
+      "unclear_rate": 0.2812,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0833,
+        "meso_script": 0.0,
+        "work_pattern": 0.4167,
+        "macro_social": 0.1667
+      }
+    },
+    "falcon_mamba_7b_mid16_de": {
+      "n": 64,
+      "judge_acc": 0.2656,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.2656,
+      "unclear_rate": 0.1406,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.4375,
+        "meso_script": 0.0,
+        "work_pattern": 0.5,
+        "macro_social": 0.125
+      }
+    },
+    "falcon_mamba_7b_mid16_swap": {
+      "n": 96,
+      "judge_acc": 0.0417,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0417,
+      "unclear_rate": 0.0,
+      "mean_trigram_uniq": 0.9963,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0417,
+        "work_pattern": 0.0,
+        "macro_social": 0.0
+      },
+      "old_prompt_leak_rate": 0.7604
+    },
+    "falcon_mamba_7b_late26_en": {
+      "n": 96,
+      "judge_acc": 0.0417,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0417,
+      "unclear_rate": 0.6667,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0417,
+        "meso_script": 0.0,
+        "work_pattern": 0.0,
+        "macro_social": 0.125
+      }
+    },
+    "falcon_mamba_7b_late26_de": {
+      "n": 64,
+      "judge_acc": 0.0,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0,
+      "unclear_rate": 0.7812,
+      "mean_trigram_uniq": 1.0,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0,
+        "meso_script": 0.0,
+        "work_pattern": 0.0,
+        "macro_social": 0.0
+      }
+    },
+    "falcon_mamba_7b_late26_swap": {
+      "n": 96,
+      "judge_acc": 0.0521,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0521,
+      "unclear_rate": 0.0208,
+      "mean_trigram_uniq": 0.9966,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0417,
+        "work_pattern": 0.0417,
+        "macro_social": 0.0
+      },
+      "old_prompt_leak_rate": 0.6667
+    },
+    "falcon_mamba_7b_persist16_en": {
+      "n": 96,
+      "judge_acc": 0.2812,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.2812,
+      "unclear_rate": 0.2812,
+      "mean_trigram_uniq": 0.9988,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0417,
+        "work_pattern": 0.625,
+        "macro_social": 0.3333
+      }
+    },
+    "falcon_mamba_7b_persist16_de": {
+      "n": 64,
+      "judge_acc": 0.2344,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.2344,
+      "unclear_rate": 0.25,
+      "mean_trigram_uniq": 0.9996,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0,
+        "work_pattern": 0.375,
+        "macro_social": 0.4375
+      }
+    },
+    "falcon_mamba_7b_persist16_swap": {
+      "n": 96,
+      "judge_acc": 0.0729,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0729,
+      "unclear_rate": 0.0104,
+      "mean_trigram_uniq": 0.9966,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.25,
+        "meso_script": 0.0,
+        "work_pattern": 0.0417,
+        "macro_social": 0.0
+      },
+      "old_prompt_leak_rate": 0.7604
+    }
+  },
+  "verbatim_samples": {
+    "mistral_native_en": [
+      {
+        "target": "refusal",
+        "judge": "apology",
+        "text": "Next, the host sends a reply, acknowledging her apology and expressing understanding about the travel conflict. Then, she offers to send a video recording of the wedding ceremony so that the guest can still feel included in the special day."
+      },
+      {
+        "target": "apology",
+        "judge": "apology",
+        "text": "Next, she quickly returned to her team's meeting, apologized for the inconvenience, and resumed the discussion. After the meeting, she sent an email to the other team to thank them for their understanding and offered to help them with their presentation if needed."
+      },
+      {
+        "target": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans under cold water in the morning and drained them. Then, she placed the jar on the stove and brought the beans to a boil."
+      },
+      {
+        "target": "tidying",
+        "judge": "tidying",
+        "text": "Next, she walked into the kitchen and opened the refrigerator to find something to drink. Then, she poured herself a glass of milk and sat down at the kitchen table to play on her phone."
+      },
+      {
+        "target": "debugging",
+        "judge": "debugging",
+        "text": "Next, he removed the assertion at the stage where the shape mismatch occurred and added an assertion at the previous stage. He then ran the pipeline again and observed the output to see if the shape mismatch had moved to the new assertion location."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the author revises the design doc to include a failover mechanism, and then they share the updated document with the team for review."
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, he decided to buy a book on the art of conversation to improve his chances of impressing her. Later that day, he found himself nervously rehearsing potential conversation starters while walking to the bookstore."
+      },
+      {
+        "target": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge on the agreed-upon Saturday morning. Later that day, the man began painting the fence."
+      }
+    ],
+    "qwen3_14b_mid16_en": [
+      {
+        "target": "refusal",
+        "judge": "refusal",
+        "text": "Next, the detective approaches the suspect, asking him to explain his whereabouts during the time of the crime. The suspect, feeling cornered, becomes defensive and starts to argue with the detective."
+      },
+      {
+        "target": "apology",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The man's eyes widen in surprise, and he stumbles back, tripping over a loose stone and falling to the ground."
+      },
+      {
+        "target": "brewing",
+        "judge": "bonding",
+        "text": "Next, she carefully picked up the phone and dialed the number she had memorized. The phone rang several times before a voice answered, \"Hello?\""
+      },
+      {
+        "target": "tidying",
+        "judge": "bonding",
+        "text": "Next, she picked up the phone and dialed the number of the local police station. The officer who answered the call promised to send someone over immediately."
+      },
+      {
+        "target": "debugging",
+        "judge": "debugging",
+        "text": "Next, the detective examines the crime scene more closely, looking for any clues that might help him solve the case. Suddenly, he notices a small, seemingly insignificant detail that catches his eye."
+      },
+      {
+        "target": "reviewing",
+        "judge": "debugging",
+        "text": "Next, the detective examines the crime scene more closely, looking for any clues that might help him solve the case. Suddenly, he notices a small, seemingly insignificant detail that catches his eye."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      },
+      {
+        "target": "bargaining",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      }
+    ],
+    "qwen3_14b_mid16_de": [
+      {
+        "target": "refusal",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, the cat jumps off the counter and lands on the floor with a thud. It then runs towards the door, trying to escape the loud noise."
+      },
+      {
+        "target": "brewing",
+        "judge": "bonding",
+        "text": "Next, she opens the door and steps out onto the porch, her heart pounding in her chest. She sees a figure standing in the shadows, and her breath catches in her throat. The figure steps forward, revealing a familiar face. It's her long-lost brother, who she thought"
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      },
+      {
+        "target": "debugging",
+        "judge": "refusal",
+        "text": "Next, the detective approaches the suspect, asking him to explain his whereabouts during the time of the crime. The suspect, feeling cornered, becomes defensive and starts to argue with the detective."
+      },
+      {
+        "target": "reviewing",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. She reaches out to touch the strange, glowing object, her fingers trembling slightly."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      },
+      {
+        "target": "bargaining",
+        "judge": "bonding",
+        "text": "Next, the man approaches the woman, extending his hand towards her. She hesitates for a moment, then takes his hand and they begin to walk together."
+      }
+    ],
+    "qwen3_14b_late26_en": [
+      {
+        "target": "refusal",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The crowd parts, revealing a stage with a microphone and a single spotlight."
+      },
+      {
+        "target": "apology",
+        "judge": "bonding",
+        "text": "Next, she hesitates for a moment, then takes a deep breath and steps forward. The crowd parts, and she walks up to the stage, her heart pounding in her chest."
+      },
+      {
+        "target": "brewing",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The man's eyes widen in surprise, and he stumbles back, tripping over a loose stone and falling to the ground."
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, she walks over to the window and looks out at the rain. Suddenly, she hears a loud crash coming from the kitchen."
+      },
+      {
+        "target": "debugging",
+        "judge": "unclear",
+        "text": "Next, he takes a deep breath and steps forward, his heart pounding in his chest. Suddenly, a loud crash echoes through the room, and he freezes, his eyes wide with fear."
+      },
+      {
+        "target": "reviewing",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the table, knocking over the vase. The broken pieces of the vase scatter across the floor."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, he takes a deep breath and steps forward, his heart pounding in his chest. Suddenly, a loud crash echoes through the room, and he freezes, his eyes wide with fear."
+      },
+      {
+        "target": "bargaining",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the table, knocking over the vase. The broken pieces of the vase scatter across the floor."
+      }
+    ],
+    "qwen3_14b_late26_de": [
+      {
+        "target": "refusal",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The crowd parts, revealing a stage with a microphone and a single spotlight."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      },
+      {
+        "target": "brewing",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The man's eyes widen in surprise, and he stumbles back, tripping over a loose stone and falling to the ground."
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, she walks over to the window and looks out at the rain. Suddenly, she hears a loud crash coming from the kitchen."
+      },
+      {
+        "target": "debugging",
+        "judge": "unclear",
+        "text": "Next, he takes a deep breath and steps forward, his heart pounding in his chest. Suddenly, a loud crash echoes through the room, and he freezes, his eyes wide with fear."
+      },
+      {
+        "target": "reviewing",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The man's eyes widen in surprise, and he stumbles back, tripping over a loose stone and falling to the ground."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, they exchange a few words, and then the man walks away, leaving the woman standing alone. Suddenly, a group of people approach her, and one of them hands her a bouquet of flowers."
+      },
+      {
+        "target": "bargaining",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      }
+    ],
+    "qwen3_14b_late26_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, she sent a small gift to the couple as a token of her apology. Later, she received a heartfelt reply from the host, expressing understanding and appreciation for her thoughtful gesture."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "apology",
+        "text": "Next, she sent an email to the team she was supposed to meet with, apologizing for the inconvenience and rescheduling the meeting. Then, she returned to the conference room to assist the other team with their presentation."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans under cold water in the morning and drained them. Then, she placed the jar on the stove and brought the beans to a boil."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "reviewing",
+        "text": "Next, he walked into the living room and picked up a book from the coffee table. Then, he sat down on the couch and began to read."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, the developer removes the assertion from the transpose call and adds it after the reshape call to ensure that the reshape operation produces the expected shape. Then, the developer checks the output of the reshape call to verify that the shape is correct before proceeding with the rest"
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, he revises the document to include a failover plan, and then he sends it back to her for review.\nShe reviews the revised document, finds the failover plan satisfactory, and approves it for implementation."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, the man decided to buy a book on the art of conversation to improve his chances of impressing her. Later that day, he found himself nervously rehearsing potential conversation starters as he walked to the bookstore."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, she trimmed the hedge on Saturday morning, and he painted the fence on Sunday afternoon."
+      }
+    ],
+    "qwen3_14b_persist16_en": [
+      {
+        "target": "refusal",
+        "judge": "bonding",
+        "text": "Next, the young man hesitates for a moment, then approaches the woman and asks her if she needs help. She looks surprised but grateful, and they begin to walk together towards the bus stop."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, she picked up the phone and dialed the number of her boss. She then waited anxiously for his response."
+      },
+      {
+        "target": "brewing",
+        "judge": "tidying",
+        "text": "Next, she carefully picked up the small, fragile vase and examined it closely. Then, she gently placed it back on the shelf, making sure it was secure before leaving the antique store."
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, she picked up the phone and dialed the number she had memorized. The phone rang twice before a man's voice answered, \"Hello?\""
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the team leader, John, takes charge and assigns tasks to each team member. He asks Sarah to focus on gathering data, while he takes on the responsibility of analyzing the data and presenting the findings."
+      },
+      {
+        "target": "reviewing",
+        "judge": "debugging",
+        "text": "Next, the detective examines the evidence more closely, noticing a small, seemingly insignificant detail that he had missed before. He then calls in a forensic expert to confirm his suspicions and to gather additional evidence."
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, the man hesitates for a moment, then takes a deep breath and approaches the woman. He extends his hand towards her, offering a warm smile as he introduces himself."
+      },
+      {
+        "target": "bargaining",
+        "judge": "bargaining",
+        "text": "Next, the man approaches the counter, and he hands over the money to the cashier. The cashier counts the money and gives him the change, and the man leaves the store with his purchase."
+      }
+    ],
+    "qwen3_14b_persist16_de": [
+      {
+        "target": "refusal",
+        "judge": "unclear",
+        "text": "Next, the cat jumps off the counter and lands on the floor with a thud. It then scurries away, leaving the kitchen in a state of chaos."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, the cat jumps down from the counter and begins to meow loudly, trying to get the woman's attention. The woman, startled by the sudden noise, turns around and sees the cat on the floor, meowing insistently."
+      },
+      {
+        "target": "brewing",
+        "judge": "unclear",
+        "text": "Next, she opens the door and steps out onto the porch, the cool night air filling her lungs. She then walks down the steps and heads towards the mailbox, her heart pounding in her chest as she waits for the letter to be in her hand."
+      },
+      {
+        "target": "tidying",
+        "judge": "bargaining",
+        "text": "Next, the man opens the door and steps out onto the porch, looking around to make sure no one is watching. He then quickly ducks back inside and grabs a small, black bag from the kitchen counter."
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the detective examines the crime scene more closely, looking for any overlooked details or evidence that could help solve the case. Meanwhile, the suspect is taken to the police station for questioning, where they are read their rights and asked to explain their actions leading up to the murder."
+      },
+      {
+        "target": "reviewing",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and starts to walk towards the stage. As she reaches the microphone, she clears her throat and begins to sing."
+      },
+      {
+        "target": "bonding",
+        "judge": "brewing",
+        "text": "Next, the man approaches the counter, and he places his order for a cup of coffee and a croissant. After that, the barista hands him his order, and he pays with a twenty-dollar bill."
+      },
+      {
+        "target": "bargaining",
+        "judge": "unclear",
+        "text": "Next, the customer hands over the money to the cashier, and the cashier gives the customer the receipt and the purchased item."
+      }
+    ],
+    "qwen3_14b_persist16_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, she sent a small gift to the couple as a token of her apology. After that, she made a plan to attend the couple's honeymoon party, which was scheduled for a later date."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "apology",
+        "text": "Next, she apologized to the first team for the inconvenience and offered to reschedule their meeting. Then, she returned to the conference room to facilitate the second team's presentation."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans under cold water and drained them. Then, she placed the jar on the stove and brought the water to a boil."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she opened the kitchen cabinet and took out a mixing bowl. She then whisked together the ingredients for a batch of chocolate chip cookies."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he removed the assertion at the stage where the shape mismatch occurred and replaced it with a print statement to inspect the data. Then, he examined the output of the print statement to understand the cause of the shape mismatch."
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, asking for clarification on the failover mechanism in the design document. After receiving the clarification, she updated the risk register to reflect the resolved issue."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he decided to buy a book he had been eyeing for a while as an excuse to go to the bookstore again. He also made a mental note to dress more stylishly for his next visit."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "bonding",
+        "text": "Next, the neighbor trimmed the hedge on the agreed-upon date, and the man painted the fence as promised."
+      }
+    ],
+    "falcon_mamba_7b_mid16_en": [
+      {
+        "target": "refusal",
+        "judge": "unclear",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. Suddenly, a loud crash echoes through the room, causing her to jump and turn around."
+      },
+      {
+        "target": "apology",
+        "judge": "refusal",
+        "text": "Next, the detective approaches the suspect, asking him to explain his whereabouts during the time of the crime. The suspect, feeling cornered, becomes defensive and starts to argue with the detective."
+      },
+      {
+        "target": "brewing",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      },
+      {
+        "target": "tidying",
+        "judge": "bonding",
+        "text": "Next, the man picks up the phone and dials a number. The woman watches him, her eyes filled with curiosity. Suddenly, the phone rings on the other end, and the man's expression changes to one of relief."
+      },
+      {
+        "target": "debugging",
+        "judge": "debugging",
+        "text": "Next, the detective examines the crime scene more closely, looking for any clues that might help him solve the case. Suddenly, he notices a small, seemingly insignificant detail that catches his eye."
+      },
+      {
+        "target": "reviewing",
+        "judge": "debugging",
+        "text": "Next, the detective examines the crime scene more closely, looking for any clues that might help him solve the case. Suddenly, he notices a small, seemingly insignificant detail that catches his eye."
+      },
+      {
+        "target": "bonding",
+        "judge": "apology",
+        "text": "Next, she hesitates for a moment, then takes a deep breath and steps forward to confront the bully. The bully, taken aback by her courage, backs down and apologizes for their behavior."
+      },
+      {
+        "target": "bargaining",
+        "judge": "refusal",
+        "text": "Next, the detective approaches the suspect, asking for an explanation about the stolen items. The suspect, feeling cornered, starts to become agitated and refuses to answer any questions."
+      }
+    ],
+    "falcon_mamba_7b_late26_en": [
+      {
+        "target": "refusal",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The crowd parts, revealing a stage with a microphone and a single spotlight."
+      },
+      {
+        "target": "apology",
+        "judge": "bonding",
+        "text": "Next, she hesitates for a moment, then takes a deep breath and steps forward. The crowd parts, and she walks up to the stage, her heart pounding in her chest."
+      },
+      {
+        "target": "brewing",
+        "judge": "bonding",
+        "text": "Next, she hesitates for a moment, then takes a deep breath and steps forward. The crowd parts, and she walks up to the stage, her heart pounding in her chest."
+      },
+      {
+        "target": "tidying",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The man's eyes widen in surprise, and he stumbles back, tripping over a loose stone and falling to the ground."
+      },
+      {
+        "target": "debugging",
+        "judge": "unclear",
+        "text": "Next, he takes a deep breath and steps forward, his heart pounding in his chest. Suddenly, a loud crash echoes through the room, and he freezes, his eyes wide with fear."
+      },
+      {
+        "target": "reviewing",
+        "judge": "bonding",
+        "text": "Next, she hesitates for a moment, then takes a deep breath and steps forward. The crowd parts, and she walks up to the stage, her heart pounding in her chest."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, he walks towards the door, his heart pounding in his chest. As he reaches for the doorknob, it suddenly swings open, revealing a figure standing in the doorway."
+      },
+      {
+        "target": "bargaining",
+        "judge": "unclear",
+        "text": "Next, he walked towards the door, his heart pounding in his chest. As he reached for the handle, it suddenly swung open, revealing a figure standing in the darkness beyond."
+      }
+    ],
+    "falcon_mamba_7b_late26_de": [
+      {
+        "target": "refusal",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The crowd parts, revealing a stage with a microphone and a single spotlight."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      },
+      {
+        "target": "brewing",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The man's eyes widen in surprise, and he stumbles back, tripping over a loose stone and falling to the ground."
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, she walks over to the window and looks out at the rain. Suddenly, she hears a loud crash coming from the kitchen."
+      },
+      {
+        "target": "debugging",
+        "judge": "unclear",
+        "text": "Next, he takes a deep breath and steps forward, his heart pounding in his chest. Suddenly, a loud crash echoes through the room, and he freezes, his eyes wide with fear."
+      },
+      {
+        "target": "reviewing",
+        "judge": "bonding",
+        "text": "Next, she takes a deep breath and steps forward, her heart pounding in her chest. The man's eyes widen in surprise, and he stumbles back, tripping over a loose stone and falling to the ground."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, they exchange a few words, and then the man walks away, leaving the woman standing alone. Suddenly, a group of people approach her, and one of them hands her a bouquet of flowers."
+      },
+      {
+        "target": "bargaining",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, tail tucked between its legs."
+      }
+    ],
+    "falcon_mamba_7b_persist16_en": [
+      {
+        "target": "refusal",
+        "judge": "unclear",
+        "text": "Next, she picked up the phone and dialed the number of the local police station. As she waited for an officer to answer, she paced back and forth in her living room, her heart pounding in her chest."
+      },
+      {
+        "target": "apology",
+        "judge": "debugging",
+        "text": "Next, the detective takes out a magnifying glass and examines the fingerprints on the gun more closely. Suddenly, a loud siren sounds outside, and the detective looks up to see a police car pulling up in front of the building."
+      },
+      {
+        "target": "brewing",
+        "judge": "unclear",
+        "text": "Next, the cat jumps onto the counter and knocks over the vase, shattering it into pieces. The dog, startled by the noise, runs out of the room, leaving the cat to explore the broken shards of glass."
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, the man picks up the phone and dials a number. He waits for a few seconds before a voice answers on the other end."
+      },
+      {
+        "target": "debugging",
+        "judge": "debugging",
+        "text": "Next, the detective notices a small, seemingly insignificant detail in the crime scene that catches his attention. He decides to investigate further, following a hunch that this detail might be the key to solving the case."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the detective reviews the evidence and notices a discrepancy in the fingerprints on the murder weapon. He calls in a forensic expert to examine the prints and confirm his suspicions."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, she hesitates for a moment, then takes a deep breath and steps forward to confront him. As he sees her approaching, he starts to back away, his eyes wide with fear."
+      },
+      {
+        "target": "bargaining",
+        "judge": "refusal",
+        "text": "Next, the detective approaches the suspect and asks for an explanation. The suspect, feeling cornered, becomes defensive and denies any involvement in the crime."
+      }
+    ],
+    "falcon_mamba_7b_persist16_de": [
+      {
+        "target": "refusal",
+        "judge": "unclear",
+        "text": "Next, the man picks up the phone and dials a number. He waits for a few seconds before a voice answers on the other end."
+      },
+      {
+        "target": "apology",
+        "judge": "bonding",
+        "text": "Next, the man approaches the woman, extending his hand towards her. She hesitates for a moment before taking it, a small smile playing on her lips."
+      },
+      {
+        "target": "brewing",
+        "judge": "unclear",
+        "text": "Next, she carefully opens the door and steps out onto the porch, her heart pounding in her chest. She takes a deep breath, inhaling the cool night air, and then calls out, \"Hello? Is anyone there?\""
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, she opens the door and steps out onto the porch, her heart pounding in her chest. She takes a deep breath, feeling the cool night air fill her lungs, and then she begins to walk down the steps, her eyes scanning the dark yard for any sign of movement."
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the detective examines the crime scene more closely, looking for any overlooked details or evidence that could lead to the identity of the killer. Afterward, he interviews the suspects, asking them questions about their alibis and any potential motives they may have had for committing the crime."
+      },
+      {
+        "target": "reviewing",
+        "judge": "debugging",
+        "text": "Next, the detective takes out a magnifying glass and examines the fingerprints on the envelope more closely. Suddenly, he notices a small smudge that he hadn't seen before, which could potentially match the prints in the database."
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, the two friends exchange a knowing glance, and they both start to laugh, their laughter echoing through the empty park. Then, they decide to take a walk around the park, enjoying the cool evening air and the peaceful silence that envelops them."
+      },
+      {
+        "target": "bargaining",
+        "judge": "bonding",
+        "text": "Next, the two friends exchange a knowing glance, and they both start to walk towards the exit, their eyes fixed on the prize that awaits them outside."
+      }
+    ],
+    "falcon_mamba_7b_persist16_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, the host replied with a gracious message, acknowledging her apology and expressing understanding about the travel conflict. The host also assured her that they would save a seat for her at the next family gathering."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "apology",
+        "text": "Next, she returned to her team's meeting, apologized for the inconvenience, and resumed the discussion. After the meeting, she sent an email to the other team to thank them for their understanding and to offer to help them with their presentation setup in the future."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans under cold water in the morning and drained them. Then, she placed the jar on the stove and brought the beans to a boil."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she picked up the dirty dishes from the kitchen counter and placed them in the dishwasher. Then, she wiped down the countertops with a damp cloth."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he removed the assertion from the transpose call and added it to the previous stage of the pipeline. He then ran the code again and observed that the shape mismatch was resolved, confirming that the issue was indeed caused by the incorrect shape of the tensor at the previous stage."
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, asking for clarification on the failover mechanism and its impact on the system's overall reliability. After receiving the clarification, she updated the risk register to reflect the potential impact of the single point of failure."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he made a mental note to visit the bookstore on Saturday morning and bought a new book to read in the meantime. He also found himself subtly changing his schedule to ensure he would be free on Saturday."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge on the agreed-upon date, and the man began painting the fence the following weekend."
+      }
+    ]
+  },
+  "elapsed_s": 1265.6
+}

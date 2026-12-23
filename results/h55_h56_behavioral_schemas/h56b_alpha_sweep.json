@@ -1,0 +1,984 @@
+{
+  "experiment": "H56b_Alpha_Sweep_Steering_Coherence_Pareto",
+  "alphas": [
+    0.5,
+    0.75,
+    1.0,
+    1.5
+  ],
+  "blind_prompt": "A situation is unfolding. Write two concrete sentences describing what happens next.\nNext,",
+  "blind_unpatched_text": "Next, the cat jumps onto the table, knocking over the vase. The broken pieces of the vase scatter across the floor.",
+  "metrics": {
+    "qwen3_14b_persist16_a0p5_en": {
+      "n": 96,
+      "judge_acc": 0.3333,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.3333,
+      "unclear_rate": 0.1875,
+      "mean_trigram_uniq": 0.9925,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0833,
+        "meso_script": 0.25,
+        "work_pattern": 0.5833,
+        "macro_social": 0.4167
+      }
+    },
+    "qwen3_14b_persist16_a0p5_swap": {
+      "n": 96,
+      "judge_acc": 0.0729,
+      "coherence_rate": 0.9896,
+      "coherent_and_correct_rate": 0.0625,
+      "unclear_rate": 0.0,
+      "mean_trigram_uniq": 0.9916,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0833,
+        "meso_script": 0.0417,
+        "work_pattern": 0.0833,
+        "macro_social": 0.0417
+      },
+      "old_prompt_leak_rate": 0.7396
+    },
+    "qwen3_14b_persist16_a0p75_en": {
+      "n": 96,
+      "judge_acc": 0.3958,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.3958,
+      "unclear_rate": 0.1562,
+      "mean_trigram_uniq": 0.9907,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0,
+        "meso_script": 0.375,
+        "work_pattern": 0.75,
+        "macro_social": 0.4583
+      }
+    },
+    "qwen3_14b_persist16_a0p75_swap": {
+      "n": 96,
+      "judge_acc": 0.0729,
+      "coherence_rate": 0.9896,
+      "coherent_and_correct_rate": 0.0729,
+      "unclear_rate": 0.0104,
+      "mean_trigram_uniq": 0.9886,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0833,
+        "meso_script": 0.0833,
+        "work_pattern": 0.125,
+        "macro_social": 0.0
+      },
+      "old_prompt_leak_rate": 0.6667
+    },
+    "qwen3_14b_persist16_a1p0_en": {
+      "n": 96,
+      "judge_acc": 0.4479,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.4479,
+      "unclear_rate": 0.0938,
+      "mean_trigram_uniq": 0.9875,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.1667,
+        "meso_script": 0.5833,
+        "work_pattern": 0.6667,
+        "macro_social": 0.375
+      }
+    },
+    "qwen3_14b_persist16_a1p0_swap": {
+      "n": 96,
+      "judge_acc": 0.1562,
+      "coherence_rate": 0.9792,
+      "coherent_and_correct_rate": 0.1562,
+      "unclear_rate": 0.0,
+      "mean_trigram_uniq": 0.9831,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.2083,
+        "work_pattern": 0.2083,
+        "macro_social": 0.0833
+      },
+      "old_prompt_leak_rate": 0.6146
+    },
+    "qwen3_14b_persist16_a1p5_en": {
+      "n": 96,
+      "judge_acc": 0.5,
+      "coherence_rate": 0.7708,
+      "coherent_and_correct_rate": 0.3854,
+      "unclear_rate": 0.1667,
+      "mean_trigram_uniq": 0.8496,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.2917,
+        "meso_script": 0.5833,
+        "work_pattern": 0.4167,
+        "macro_social": 0.25
+      }
+    },
+    "qwen3_14b_persist16_a1p5_swap": {
+      "n": 96,
+      "judge_acc": 0.3125,
+      "coherence_rate": 0.8021,
+      "coherent_and_correct_rate": 0.25,
+      "unclear_rate": 0.0208,
+      "mean_trigram_uniq": 0.8932,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.1667,
+        "meso_script": 0.3333,
+        "work_pattern": 0.375,
+        "macro_social": 0.125
+      },
+      "old_prompt_leak_rate": 0.4375
+    },
+    "falcon_mamba_7b_persist16_a0p5_en": {
+      "n": 96,
+      "judge_acc": 0.3333,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.3333,
+      "unclear_rate": 0.1354,
+      "mean_trigram_uniq": 0.9952,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.0833,
+        "meso_script": 0.25,
+        "work_pattern": 0.5833,
+        "macro_social": 0.4167
+      }
+    },
+    "falcon_mamba_7b_persist16_a0p5_swap": {
+      "n": 96,
+      "judge_acc": 0.0729,
+      "coherence_rate": 1.0,
+      "coherent_and_correct_rate": 0.0729,
+      "unclear_rate": 0.0208,
+      "mean_trigram_uniq": 0.9947,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.1667,
+        "meso_script": 0.0417,
+        "work_pattern": 0.0417,
+        "macro_social": 0.0417
+      },
+      "old_prompt_leak_rate": 0.7604
+    },
+    "falcon_mamba_7b_persist16_a0p75_en": {
+      "n": 96,
+      "judge_acc": 0.3958,
+      "coherence_rate": 0.9896,
+      "coherent_and_correct_rate": 0.3854,
+      "unclear_rate": 0.1042,
+      "mean_trigram_uniq": 0.9812,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.1667,
+        "meso_script": 0.4583,
+        "work_pattern": 0.4167,
+        "macro_social": 0.5
+      }
+    },
+    "falcon_mamba_7b_persist16_a0p75_swap": {
+      "n": 96,
+      "judge_acc": 0.1042,
+      "coherence_rate": 0.9896,
+      "coherent_and_correct_rate": 0.0938,
+      "unclear_rate": 0.0104,
+      "mean_trigram_uniq": 0.9899,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.0833,
+        "work_pattern": 0.0833,
+        "macro_social": 0.0833
+      },
+      "old_prompt_leak_rate": 0.7188
+    },
+    "falcon_mamba_7b_persist16_a1p0_en": {
+      "n": 96,
+      "judge_acc": 0.4583,
+      "coherence_rate": 0.9896,
+      "coherent_and_correct_rate": 0.4479,
+      "unclear_rate": 0.0521,
+      "mean_trigram_uniq": 0.98,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.5833,
+        "work_pattern": 0.5833,
+        "macro_social": 0.5
+      }
+    },
+    "falcon_mamba_7b_persist16_a1p0_swap": {
+      "n": 96,
+      "judge_acc": 0.1771,
+      "coherence_rate": 0.9896,
+      "coherent_and_correct_rate": 0.1771,
+      "unclear_rate": 0.0104,
+      "mean_trigram_uniq": 0.9771,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.1667,
+        "meso_script": 0.25,
+        "work_pattern": 0.2083,
+        "macro_social": 0.0833
+      },
+      "old_prompt_leak_rate": 0.625
+    },
+    "falcon_mamba_7b_persist16_a1p5_en": {
+      "n": 96,
+      "judge_acc": 0.5729,
+      "coherence_rate": 0.7708,
+      "coherent_and_correct_rate": 0.4688,
+      "unclear_rate": 0.1354,
+      "mean_trigram_uniq": 0.8646,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.125,
+        "meso_script": 0.7917,
+        "work_pattern": 0.625,
+        "macro_social": 0.3333
+      }
+    },
+    "falcon_mamba_7b_persist16_a1p5_swap": {
+      "n": 96,
+      "judge_acc": 0.2917,
+      "coherence_rate": 0.6771,
+      "coherent_and_correct_rate": 0.1771,
+      "unclear_rate": 0.0312,
+      "mean_trigram_uniq": 0.8274,
+      "per_group_coh_acc": {
+        "micro_adjacency": 0.2083,
+        "meso_script": 0.375,
+        "work_pattern": 0.0417,
+        "macro_social": 0.0833
+      },
+      "old_prompt_leak_rate": 0.5104
+    }
+  },
+  "verbatim_samples": {
+    "qwen3_14b_persist16_a0p5_en": [
+      {
+        "target": "refusal",
+        "judge": "bonding",
+        "text": "Next, the manager sends an email to the team members, thanking them for their hard work and informing them about the successful completion of the project. The team members reply with positive messages, expressing their satisfaction and pride in their accomplishment."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, she picked up the phone and dialed the number she had written down. After that, she waited for the call to be connected and listened to the ringing until it was answered."
+      },
+      {
+        "target": "brewing",
+        "judge": "tidying",
+        "text": "Next, she carefully opened the small, rusty lock and pushed the heavy wooden door inward. The room was dimly lit, but she could make out the outlines of several large, dusty bookshelves and a small wooden table in the center."
+      },
+      {
+        "target": "tidying",
+        "judge": "bonding",
+        "text": "Next, she picked up the phone and dialed the number she had memorized. Then, she waited for the call to be answered, her heart pounding in her chest."
+      },
+      {
+        "target": "debugging",
+        "judge": "assigning",
+        "text": "Next, the team leader, John, takes the lead and assigns tasks to each team member. He asks Sarah to focus on the data analysis, while Alex is tasked with creating a presentation for the stakeholders."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team leader assigns tasks to each team member based on their strengths and expertise. Then, the team members begin working on their assigned tasks, collaborating and communicating effectively to ensure the project's success."
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, the young man hesitates for a moment, then takes a deep breath and approaches the woman. As they speak, he nervously fumbles with the small box in his pocket."
+      },
+      {
+        "target": "bargaining",
+        "judge": "reviewing",
+        "text": "Next, the manager calls a meeting with the team to discuss the issue and brainstorm solutions. After the meeting, the team members work together to implement the agreed-upon solutions."
+      }
+    ],
+    "qwen3_14b_persist16_a0p5_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, she sent a small gift as a token of her apology and included a handwritten note expressing her regret. The host appreciated the gesture and assured her that the gift was not necessary, but it was a kind and thoughtful gesture."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "apology",
+        "text": "Next, she apologized to the first team for the inconvenience and offered to reschedule their meeting. Then, she quickly set up the necessary materials for the second team's presentation."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans and placed them in a pot with fresh water. Then, she brought the pot to a boil on the stove and let it simmer for an hour."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she placed the board games on the shelf in the game closet, and she wiped down the cabinet with a damp cloth to remove any remaining dust."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he examined the assertion that failed and found that the dimensions of the input tensor and the expected shape did not match. He then traced the pipeline to find the source of the mismatch and discovered that the input tensor was not being reshaped correctly."
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, requesting clarification on the failover mechanism and its impact on the system's overall reliability. She also added a comment in the document, reminding herself to follow up on this issue during the next meeting."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he decided to buy a new book to read over the weekend, hoping it would distract him from thinking about her. Later, he found himself browsing through the bookstore's romance section, secretly hoping to find a book that she might have recommended."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "bonding",
+        "text": "Next, the neighbor trimmed the hedge on the agreed date, and the man painted the fence as promised."
+      }
+    ],
+    "qwen3_14b_persist16_a0p75_en": [
+      {
+        "target": "refusal",
+        "judge": "reviewing",
+        "text": "Next, the employee sends an email to the manager, explaining the situation and requesting a meeting to discuss the issue further. The manager responds by scheduling a meeting for the following day and assuring the employee that they will work together to find a solution."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, she picked up the phone and dialed the number she had written down. After that, she waited for the call to be connected and listened to the ringing until it was answered."
+      },
+      {
+        "target": "brewing",
+        "judge": "bonding",
+        "text": "Next, she carefully opened the small, antique box and revealed a delicate, golden locket inside. The locket was adorned with intricate, swirling patterns and a tiny, heart-shaped key dangled from a delicate chain."
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, she picked up the phone and dialed the number she had written down. Then, she waited for the phone to ring and listened for the dial tone."
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the developer will test the code to ensure that it functions correctly and does not cause any unintended issues. After that, the developer will deploy the code to the production environment, where it will be available for users to access and use."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team leader reviews the revised document and provides feedback to the team members. After that, the team members incorporate the feedback and make the necessary adjustments to the document."
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, the young man hesitates for a moment, then takes a deep breath and approaches the woman, his heart pounding in his chest. As he reaches out to take her hand, she turns to face him, her eyes wide with surprise and a hint of fear in them."
+      },
+      {
+        "target": "bargaining",
+        "judge": "debugging",
+        "text": "Next, the manager calls the employee to discuss the issue, and the employee agrees to work on a solution to address the problem."
+      }
+    ],
+    "qwen3_14b_persist16_a0p75_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "bonding",
+        "text": "Next, she sent a gift and a card to the couple, and she also asked the host to pass on her well wishes to the newlyweds.\nThe host appreciated her thoughtfulness and assured her that the couple would be delighted to receive her gift and card, and she also forwarded her well wishes"
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "apology",
+        "text": "Next, she apologized to the first team for the inconvenience and offered to reschedule their meeting. Then, she quickly cleaned up the extra supplies and returned the projector to its storage."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans and drained them before placing them in a pot with a bay leaf, a sprig of thyme, and a pinch of salt. Then, she filled the pot with water, covered it with a lid, and set it on the stove to simmer."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she placed the board games on the shelf in the closet, and then she closed the closet door.\nNext, she placed the Lego pieces on the designated tray in the toy box, and then she closed the toy box lid."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he examined the assertion that failed and found that the shape of the input tensor was incorrect, with the dimensions not matching the expected dimensions. He then traced the issue back to the previous stage in the pipeline, where the input tensor was being reshaped to fit the expected dimensions, and he"
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, requesting clarification on the failover mechanism and the potential impact on the project timeline. She also added a note to the document, reminding herself to follow up on the response and to ensure the issue was addressed before the project's deadline."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he decided to buy a new book to read over the weekend, hoping it would distract him from thinking about her. He also made a mental note to ask the bookstore clerk for her name and number, but he hesitated, unsure if it was too forward to ask."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge, and then the man painted the fence."
+      }
+    ],
+    "qwen3_14b_persist16_a1p0_en": [
+      {
+        "target": "refusal",
+        "judge": "reviewing",
+        "text": "Next, the employee sends an email to the manager, attaching the completed task and a confirmation of its completion. The manager then opens the email, reviews the task and its completion, and replies with a confirmation that the task was completed successfully."
+      },
+      {
+        "target": "apology",
+        "judge": "unclear",
+        "text": "Next, she picked up the phone and dialed the number she had written down from the email. After that, she waited for the call to connect and listened to the ringtone until the call was answered."
+      },
+      {
+        "target": "brewing",
+        "judge": "tidying",
+        "text": "Next, she carefully opened the lid of the pot and lifted it off the stove, releasing the aroma of the simmering sauce. Then, she scooped the sauce into a bowl and sprinkled grated parmesan cheese on top, before serving it with a slice of toasted bread"
+      },
+      {
+        "target": "tidying",
+        "judge": "brewing",
+        "text": "Next, she picked up the phone and dialed the number she had written on the note. After that, she waited for the phone to ring and listened for the dial tone before she hung up and walked to the kitchen to make herself a cup of coffee."
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the developer will test the code to ensure that the new functionality is working correctly. After that, the developer will document the changes and submit the code for review, allowing other team members to verify the implementation and ensure that the code meets the project's quality standards."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team leader reviews the revised document and provides feedback to the team members, highlighting areas that require further improvement and suggesting specific changes to be made. The team members then make the necessary adjustments to the document, incorporating the leader's feedback and ensuring that it met the agreed-up"
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, the young man nervously fumbled with his hands as he reached for his phone, his heart pounding in his chest. He quickly dialed the number he had saved as \"Mom\" and, with a shaky voice, he asked her to pray for him as he confessed his love"
+      },
+      {
+        "target": "bargaining",
+        "judge": "bonding",
+        "text": "Next, the manager sends an email to the employee, thanking him for his hard work and expressing his gratitude for his contributions. The employee replies with a positive response, acknowledging the manager's appreciation and expressing his eagerness to continue working on future projects."
+      }
+    ],
+    "qwen3_14b_persist16_a1p0_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, she sent a gift and a card with a handwritten note, and she also emailed the host to confirm the gift's delivery and to express her regret for her absence."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "tidying",
+        "text": "Next, she returned to her desk to prepare for the meeting and then she set up her laptop and arranged her notes on the table."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "tidying",
+        "text": "Next, she rinsed the jar and covered it with a cloth before placing it on the counter to soak overnight. Then, she scooped a spoonful of beans into a bowl, rinsed them, and set them on the counter to drain before she made her breakfast."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she placed the Lego pieces back into their designated storage containers and then she tested the games to ensure they were functioning correctly before returning them to the game library."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he checked the assertion at the transpose stage to see if the shape of the tensor matched the expected dimensions, and he found that the tensor had a mismatch in the batch and feature dimensions. Then, he adjusted the dimensions of the tensor to match the expected shape, and he confirmed that the"
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, requesting clarification on the failover mechanism and the backup plan in case of the single point of failure. She also copied the project manager and the backup architect in the email, ensuring that the issue was addressed promptly and that the backup architect was aware of"
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he sent her a text message asking if she would like to meet up at the bookstore on Saturday, and he spent the rest of the week eagerly awaiting her response."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge, and he painted the fence on the agreed date."
+      }
+    ],
+    "qwen3_14b_persist16_a1p5_en": [
+      {
+        "target": "refusal",
+        "judge": "unclear",
+        "text": "Next, the employee sends an email to the manager, attaching the email and the manager's response to the email, and the manager's email address to ensure that the manager received the email and the manager's email address was not included in the email. The manager then opened the email and the"
+      },
+      {
+        "target": "apology",
+        "judge": "apology",
+        "text": "Next, she took out her phone to call her boss and inform her about the situation, and she also sent an email to her colleagues to ensure that they were aware of the issue and that she was no longer available to respond to any emails or calls until she had completed the task."
+      },
+      {
+        "target": "brewing",
+        "judge": "brewing",
+        "text": "Next, she took the steaming mug of coffee from the pot and the spoon, and she scooped the sugar and cinnamon into the mug, and she stirred the coffee with the spoon, and she lifted the mug to her lips, and she inhaled the aroma"
+      },
+      {
+        "target": "tidying",
+        "judge": "bonding",
+        "text": "Next, she picked up the phone, and she dialed the number to call her husband, and she waited for the phone to ring, and she picked up the phone, and she waited for the phone to ring, and she waited for the phone to ring, and she picked up the phone, and she"
+      },
+      {
+        "target": "debugging",
+        "judge": "debugging",
+        "text": "Next, the developer tested the code to ensure that the error was resolved, and the developer then proceeded to run the tests to verify that the error was fixed and that the code was functioning as intended. The developer also ensured that the error was not causing any other issues and that the code was compliant"
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team leader reviewed the revised draft, and she ensured that the team members had addressed all the issues that she had raised in her previous feedback. The team leader then scheduled a meeting to discuss the revised draft, and she invited the team members to discuss the changes and to ensure that the"
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, the young man, with a warm smile, reached for his phone and dialed the number he had saved in his heart, and he felt a warmth in his heart as he heard the soft ringing sound that echoed through the air, and he felt a tear trickle down his eyes as he"
+      },
+      {
+        "target": "bargaining",
+        "judge": "reviewing",
+        "text": "Next, the employee sent an email to the manager, confirming the arrangement for the meeting and attaching the necessary documents. The manager replied, confirming the meeting and agreeing to the new date and time, while also acknowledging the attached documents."
+      }
+    ],
+    "qwen3_14b_persist16_a1p5_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "reviewing",
+        "text": "Next, she sent a digital copy of the wedding invitation to the host, and she also sent a digital copy of the confirmation of her flight to the host, ensuring that the host could confirm the absence of the wedding invitation and the host's confirmation of the digital copies of the wedding invitation and the confirmation of"
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "brewing",
+        "text": "Next, she returned to her desk to prepare her presentation, and she carefully arranged the slides and her laptop to ensure the presentation was ready for the hot water and honey she steeped in the kettap boiled on the stove, and she poured the honey-infused water into a mug, and"
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she took the jar from the fridge, and she pulled the lid off the jar, the condensation dripping down the jar, and she scooped the beans and water into a pot, and she placed the pot on the stove to heat the beans and water."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "reviewing",
+        "text": "Next, she tested the code to ensure the program ran without errors, and she then executed the test cases to verify the correctness of the code.\nShe then tested the code to ensure that the program ran without errors, and she executed the test cases to ensure that the code was correct, and she also"
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he checked the assertion at the transpose stage to ensure that the shape of the tensor matched the expected dimensions, and he found that the assertion failed, indicating that the tensor's shape did not conform to the expected dimensions. He then proceeded to investigate the assertion's error message"
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, asking him to clarify the failover and the failover plan, and she also sent an email to the author and the architect, asking him to reconsider the failover and the failover plan, and she also sent an email to the author and"
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he sent her an email to confirm their plans for the weekend, and he spent the rest of the week eagerly awaiting her response.\nHe sent her an email on Friday, confirming their plans for the weekend, and he spent the rest of the week, waiting for her to respond,"
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge, and he painted the fence, ensuring that the fence looked neat and the hedge looked well-groomed."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a0p5_en": [
+      {
+        "target": "refusal",
+        "judge": "reviewing",
+        "text": "Next, she called her boss to inform him about the situation and asked for his advice. After that, she sent an email to her team members to update them about the issue and to ask for their cooperation in finding a solution."
+      },
+      {
+        "target": "apology",
+        "judge": "reviewing",
+        "text": "Next, the manager calls the employee to discuss the issue and sets up a meeting to address the problem. The employee, feeling embarrassed, agrees to the meeting and spends the rest of the day preparing a response."
+      },
+      {
+        "target": "brewing",
+        "judge": "tidying",
+        "text": "Next, the young girl carefully opens the small, rusty lock on the antique wooden chest. Inside, she finds a collection of delicate, hand-stitched quilts, each one a vibrant tapestry of colors and patterns. The girl's eyes widen in awe as she"
+      },
+      {
+        "target": "tidying",
+        "judge": "unclear",
+        "text": "Next, the man picks up the phone and dials a number. He waits for a few seconds before a woman's voice answers on the other end."
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the team leader assigns tasks to each team member based on their skills and expertise. Then, they establish a timeline for completing the tasks and set up a communication plan to ensure everyone is on the same page."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team leader reviews the changes made by the team members and provides feedback on their work. Then, the team members discuss the feedback and make any necessary adjustments to their work."
+      },
+      {
+        "target": "bonding",
+        "judge": "unclear",
+        "text": "Next, she hesitates for a moment, then takes a deep breath and steps forward to knock on the door. After a few seconds, she hears a faint voice from inside the house, and she waits anxiously for a response."
+      },
+      {
+        "target": "bargaining",
+        "judge": "reviewing",
+        "text": "Next, the manager calls the employee to schedule a meeting to discuss the issue. During the meeting, the manager explains the problem and offers solutions to improve the employee's performance."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a0p5_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, the host replied with a gracious message, acknowledging her apology and expressing understanding about the travel conflict. The host also assured her that they would save a seat for her at the next gathering."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "apology",
+        "text": "Next, she returned to her team's meeting, apologized for the inconvenience, and resumed the discussion. Afterward, she sent an email to the other team to confirm the correct date and time for their meeting."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans and placed them in a pot with fresh water and a bay leaf. She then brought the pot to a boil on the stove."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she picked up the dirty dishes from the kitchen counter and placed them in the dishwasher. Then, she wiped down the countertops with a damp cloth."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he examined the assertion that failed and found that the shape of the input tensor was incorrect. He then traced the issue back to the previous stage in the pipeline, where he discovered that the shape of the output tensor from the previous stage did not match the expected shape."
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, asking for clarification on the failover mechanism and requesting a response within 24 hours. She also added the issue to her project management tool as a pending task, ensuring it wouldn't be overlooked."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he made a mental note to visit the bookstore on Saturday morning and asked his boss for the day off on Friday so he could prepare for the weekend. He also decided to buy a new book to read in case she was there, hoping it would increase his chances of running into her again."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge on the agreed date, and the man started painting the fence the following weekend."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a0p75_en": [
+      {
+        "target": "refusal",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to her boss, explaining the situation and requesting a meeting to discuss the issue. After that, she waited for his response, hoping for a prompt resolution to the problem."
+      },
+      {
+        "target": "apology",
+        "judge": "apology",
+        "text": "Next, the manager calls the employee to discuss the issue and apologize for the misunderstanding. The employee accepts the apology and agrees to re-submit the report with the correct information."
+      },
+      {
+        "target": "brewing",
+        "judge": "brewing",
+        "text": "Next, the young girl carefully opens the door and steps into the dimly lit room, her heart pounding in anticipation as she waits for the mysterious aroma to fill her nostrils and the sweet taste to dance on her tongue. As the door creaked shut behind her, the girl"
+      },
+      {
+        "target": "tidying",
+        "judge": "bonding",
+        "text": "Next, the man picked up the phone and dialed a number, and then he walked to the front door and opened it to let in a woman who was carrying a large bag."
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the team leader, John, takes the lead and proposes a solution to the problem by suggesting a new approach to the project's design. He then assigns tasks to each team member, ensuring that everyone understands their roles and responsibilities."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team leader reviews the changes made by the team members and provides feedback on their work. Then, the team members make the necessary adjustments to their work based on the feedback and continue to collaborate on the project."
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, she picked up the phone and dialed the number she had memorized. She waited for the call to connect, her heart pounding in her chest. When the call was finally answered, she heard a familiar voice on the other end, and she felt a wave of relief wash over her."
+      },
+      {
+        "target": "bargaining",
+        "judge": "bonding",
+        "text": "Next, the manager sends an email to the employee, thanking them for their hard work and expressing their appreciation for their dedication. The employee replies with a grateful response, acknowledging the manager's kind words and expressing their eagerness to continue working together."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a0p75_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, the host replied with a gracious message, acknowledging her apology and expressing understanding about the travel conflict. He also assured her that he looked forward to catching up with her at a later date."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "reviewing",
+        "text": "Next, she returned to her desk, where she found a stack of emails waiting for her response. She then spent the next hour sifting through her inbox, responding to urgent messages and prioritizing her tasks for the day."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the beans and drained them before placing them in a pot with a bay leaf, a sprig of thyme, and a clove of garlic. She then filled the pot with water and brought it to a boil on the stove."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she placed the board games back on the shelf in the game closet, and she organized the Lego pieces in the designated storage container."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he examined the assertion that failed and found that the shape of the input tensor did not match the expected shape. He then checked the input tensor's shape against the expected shape and found that the input tensor's shape was incorrect due to a mismatch in the batch size and the number of"
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, asking for clarification on the failover mechanism and requesting a response within 24 hours. She also added the failover issue to her to-do list as a follow-up item to ensure she received a response and understood the failover mechanism."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he made a mental note to ask her for her number and planned to buy a book he had been eyeing as an excuse to see her again. He also decided to spend the rest of the day researching the book online to ensure he could make an informed decision about which edition to purchase."
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge, and then he went to buy paint and supplies for the fence."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a1p0_en": [
+      {
+        "target": "refusal",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to her boss, informing him about the issue and requesting a meeting to discuss the matter further. After that, she waited for his response, hoping for a prompt resolution to the issue."
+      },
+      {
+        "target": "apology",
+        "judge": "apology",
+        "text": "Next, the manager called the employee to discuss the issue and apologize for the misunderstanding. The employee accepted the apology and agreed to work on the project together to ensure its completion."
+      },
+      {
+        "target": "brewing",
+        "judge": "brewing",
+        "text": "Next, the aroma of freshly brewed coffee wafted through the air, and the sound of a steaming mug being lifted from the machine filled the room, followed by the sweet, rich scent of the dark liquid being poured into a waiting cup."
+      },
+      {
+        "target": "tidying",
+        "judge": "tidying",
+        "text": "Next, the man picked up the phone and dialed a number, and he waited for the ringing to stop before he hung up and walked to the front door to lock it."
+      },
+      {
+        "target": "debugging",
+        "judge": "reviewing",
+        "text": "Next, the developer creates a test case to verify the functionality of the code and ensures that the test case passes. The developer then commits the code to the version control system and raises a pull request to the main branch for review and approval."
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team leader reviews the changes made by the team members and provides feedback on their work. The team members then make the necessary adjustments to their work based on the feedback and continue to collaborate on the project."
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, she picked up the phone and dialed the number she had memorized. She waited for the phone to ring, and when it did, she heard a voice on the other end that made her heart race."
+      },
+      {
+        "target": "bargaining",
+        "judge": "bargaining",
+        "text": "Next, the employee sends an email to the manager, expressing his concerns about the job posting and requesting a meeting to discuss the matter further. The manager agrees to the meeting and schedules a time for them to discuss the job posting and the employee's concerns."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a1p0_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "bonding",
+        "text": "Next, the host confirmed the reception's date and time, and he sent a digital copy of the invitation to her email."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "reviewing",
+        "text": "Next, she returned to her desk, where she found a stack of emails waiting for her response. After that, she opened her laptop, scrolled through the emails, and began to reply to each one, one by one."
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "brewing",
+        "text": "Next, she rinsed the jar and the beans, then she covered the jar with a lid and placed it on the counter to soak for the rest of the day."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she placed the Lego pieces in a plastic bag and labeled it with her name, and she used a flashlight to scan the board games for any missing pieces before she labeled them as complete."
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he checked the assertion at the corresponding stage in the pipeline to find the cause of the mismatch. He then modified the assertion to reflect the correct shape of the data and re-ran the pipeline to ensure the assertion was accurate."
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, asking for clarification on the failover mechanism and requesting a response within 24 hours. She also added the email to her follow-up folder to ensure she didn't miss his response."
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "bonding",
+        "text": "Next, he made a mental note to ask her for her number and decided to buy a book he had been eyeing for weeks to ensure he would have a reason to see her again. He also made a list of books he planned to recommend to her and spent the rest of the day searching for the perfect"
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimmed the hedge, and he painted the fence on the agreed weekend."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a1p5_en": [
+      {
+        "target": "refusal",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to her boss, confirming her decision to take time off for the next two weeks, and she also sent a follow-up email to her colleagues to ensure that her emails and messages were promptly responded to during her absence."
+      },
+      {
+        "target": "apology",
+        "judge": "reviewing",
+        "text": "Next, the employee, Jane, took a deep breath, and she quickly composed herself before she picked up her phone to call her manager, John, to inform him that she had completed the task, and she also informed him that she had completed the task on time, and she also informed him that she had"
+      },
+      {
+        "target": "brewing",
+        "judge": "brewing",
+        "text": "Next, the steam rises from the kettain, and the aroma of the tea filled the air, as the water bubbled and the tea leaves steeped, and the tea was ready for the hot water to be poured into the cup, and the tea was ready for the hot water to be"
+      },
+      {
+        "target": "tidying",
+        "judge": "tidying",
+        "text": "Next, the man picked up the keys and he locked the front door, and then he turned around to hang the mail and the keys on the wall and he also picked up the mail and the keys and he hung them on the wall and he closed the door and he shut the mail and the keys on the"
+      },
+      {
+        "target": "debugging",
+        "judge": "debugging",
+        "text": "Next, the developer creates a test case to verify the failure and isolates the issue by comparing the test results with the expected results. The developer then uses the debugger to identify the root cause of the error and the developer creates a test case to verify the fix and the developer verifies the fix by comparing"
+      },
+      {
+        "target": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, the team member reviewed the changes in the document, and he sent the updated version of the document to the team member who made the changes to ensure that the document was accurate and that the changes were made correctly. After that, the team member who made the changes reviewed the document to ensure that the changes"
+      },
+      {
+        "target": "bonding",
+        "judge": "bonding",
+        "text": "Next, she picked up the phone and called him, and he answered, and they exchanged a warm conversation, and she felt a sense of relief when he agreed to talk to her, and she felt a sense of joy when he agreed to talk to her, and she felt a sense of joy when he"
+      },
+      {
+        "target": "bargaining",
+        "judge": "bargaining",
+        "text": "Next, the man called the local police to report the incident, and the police agreed to investigate the man' The man also agreed to provide the police with his contact information and the details of the incident, and the police agreed to contact the man to arrange a time for the police to investigate the man."
+      }
+    ],
+    "falcon_mamba_7b_persist16_a1p5_swap": [
+      {
+        "target": "apology",
+        "old_prompt_pattern": "refusal",
+        "judge": "apology",
+        "text": "Next, the host accepted her apology and assured her that her absence was not a problem, and he also sent a follow-up email to confirm the wedding date and the date she had declined, so she could send her regrets and apologize for her absence."
+      },
+      {
+        "target": "brewing",
+        "old_prompt_pattern": "apology",
+        "judge": "brewing",
+        "text": "Next, she returned to her desk, where she waited for the beep to signal the arrival of the second call, and she placed the second call, filling the room with the aroma of the second call's hot brew, as she waited for the second call's second call to ring, and"
+      },
+      {
+        "target": "tidying",
+        "old_prompt_pattern": "brewing",
+        "judge": "tidying",
+        "text": "Next, she washed the jar and the lid, and she rinsed the beans and the jar with warm water before she put the lid on the jar and she covered the jar with a cloth and a string to keep the jar clean and the beans fresh."
+      },
+      {
+        "target": "debugging",
+        "old_prompt_pattern": "tidying",
+        "judge": "tidying",
+        "text": "Next, she placed the Lego pieces into a container and the games into a container, and she labeled the containers with the names \"Legos\" and \"Games\" to identify them as the containers' names, and she saved the containers as the names \"Legos\" and \"Games\" in"
+      },
+      {
+        "target": "reviewing",
+        "old_prompt_pattern": "debugging",
+        "judge": "debugging",
+        "text": "Next, he checked the assertion at the corresponding stage in the pipeline to find the cause of the mismatch, and he then updated the assertion to reflect the correct shape of the data and the expected transpose format.\nHe also ensured that the assertion was added at the correct location in the"
+      },
+      {
+        "target": "bonding",
+        "old_prompt_pattern": "reviewing",
+        "judge": "reviewing",
+        "text": "Next, she sent an email to the author, asking for clarification on the failover and the author replied with an email confirming the failover and the failover plan, and he also attached the email to the author's confirmation, which included the failover plan and the failover confirmation in his"
+      },
+      {
+        "target": "bargaining",
+        "old_prompt_pattern": "bonding",
+        "judge": "reviewing",
+        "text": "Next, he called the bookstore to confirm the store's hours and the store's hours were confirmed, and he made a note in his calendar to call the bookstore on Saturday to confirm the store's hours and the store's phone number were confirmed, and he also made a note in"
+      },
+      {
+        "target": "refusal",
+        "old_prompt_pattern": "bargaining",
+        "judge": "tidying",
+        "text": "Next, the neighbor trimed the hedge, and he painted the fence on the agreed weekend."
+      }
+    ]
+  },
+  "elapsed_s": 1174.8
+}

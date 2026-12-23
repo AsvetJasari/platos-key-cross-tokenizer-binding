@@ -1,0 +1,457 @@
+{
+  "experiment": "H55_Human_Design_Patterns_4x2",
+  "patterns": [
+    [
+      "refusal",
+      "micro_adjacency"
+    ],
+    [
+      "apology",
+      "micro_adjacency"
+    ],
+    [
+      "brewing",
+      "meso_script"
+    ],
+    [
+      "tidying",
+      "meso_script"
+    ],
+    [
+      "debugging",
+      "work_pattern"
+    ],
+    [
+      "reviewing",
+      "work_pattern"
+    ],
+    [
+      "bonding",
+      "macro_social"
+    ],
+    [
+      "bargaining",
+      "macro_social"
+    ]
+  ],
+  "seed": 42,
+  "results": {
+    "qwen3_14b_to_mistral": {
+      "donor_native_en": 0.0,
+      "donor_native_de": 0.0,
+      "recip_native_en": 0.8333,
+      "recip_blind_en": 0.125,
+      "layers": {
+        "mid": {
+          "zero_pattern_bridge": {
+            "h55a_1nn_en": {
+              "overall": 0.1771,
+              "micro_adjacency": 0.5,
+              "meso_script": 0.0,
+              "work_pattern": 0.0417,
+              "macro_social": 0.1667
+            },
+            "h55a_1nn_de": {
+              "overall": 0.1406,
+              "micro_adjacency": 0.375,
+              "meso_script": 0.0,
+              "work_pattern": 0.0625,
+              "macro_social": 0.125
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.0521,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.2083,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.0156,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0625,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.0521,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.2083,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_old_leak": 0.0312,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.5525,
+              "auroc_dist_reg_vs_foreign": 0.4262,
+              "auroc_dist_reg_vs_all_ood": 0.4894,
+              "auroc_margin_reg_vs_disrupted": 0.4119,
+              "auroc_margin_reg_vs_foreign": 0.6207,
+              "auroc_margin_reg_vs_all_ood": 0.5163,
+              "mean_7d_dist_reg": 0.9702,
+              "mean_7d_dist_disrupted": 0.9711,
+              "mean_7d_dist_foreign": 0.9693
+            }
+          },
+          "in_domain_bridge": {
+            "h55a_1nn_en": {
+              "overall": 0.8229,
+              "micro_adjacency": 0.875,
+              "meso_script": 0.8333,
+              "work_pattern": 0.9583,
+              "macro_social": 0.625
+            },
+            "h55a_1nn_de": {
+              "overall": 0.5781,
+              "micro_adjacency": 0.5,
+              "meso_script": 0.5,
+              "work_pattern": 0.8125,
+              "macro_social": 0.5
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.375,
+              "micro_adjacency": 0.25,
+              "meso_script": 0.4583,
+              "work_pattern": 0.5,
+              "macro_social": 0.2917
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.3438,
+              "micro_adjacency": 0.5,
+              "meso_script": 0.375,
+              "work_pattern": 0.5,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.375,
+              "micro_adjacency": 0.25,
+              "meso_script": 0.4583,
+              "work_pattern": 0.5,
+              "macro_social": 0.2917
+            },
+            "h55b_steer_swap_old_leak": 0.1458,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.7795,
+              "auroc_dist_reg_vs_foreign": 0.5039,
+              "auroc_dist_reg_vs_all_ood": 0.6417,
+              "auroc_margin_reg_vs_disrupted": 0.6866,
+              "auroc_margin_reg_vs_foreign": 0.4896,
+              "auroc_margin_reg_vs_all_ood": 0.5881,
+              "mean_7d_dist_reg": 0.79,
+              "mean_7d_dist_disrupted": 0.8708,
+              "mean_7d_dist_foreign": 0.7949
+            }
+          }
+        },
+        "late": {
+          "zero_pattern_bridge": {
+            "h55a_1nn_en": {
+              "overall": 0.125,
+              "micro_adjacency": 0.5,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55a_1nn_de": {
+              "overall": 0.125,
+              "micro_adjacency": 0.5,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_old_leak": 0.0104,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.6098,
+              "auroc_dist_reg_vs_foreign": 0.8672,
+              "auroc_dist_reg_vs_all_ood": 0.7385,
+              "auroc_margin_reg_vs_disrupted": 0.6636,
+              "auroc_margin_reg_vs_foreign": 0.793,
+              "auroc_margin_reg_vs_all_ood": 0.7283,
+              "mean_7d_dist_reg": 0.9325,
+              "mean_7d_dist_disrupted": 0.9366,
+              "mean_7d_dist_foreign": 0.9477
+            }
+          },
+          "in_domain_bridge": {
+            "h55a_1nn_en": {
+              "overall": 1.0,
+              "micro_adjacency": 1.0,
+              "meso_script": 1.0,
+              "work_pattern": 1.0,
+              "macro_social": 1.0
+            },
+            "h55a_1nn_de": {
+              "overall": 1.0,
+              "micro_adjacency": 1.0,
+              "meso_script": 1.0,
+              "work_pattern": 1.0,
+              "macro_social": 1.0
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.875,
+              "micro_adjacency": 0.8333,
+              "meso_script": 0.875,
+              "work_pattern": 0.8333,
+              "macro_social": 0.9583
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.8906,
+              "micro_adjacency": 0.875,
+              "meso_script": 0.9375,
+              "work_pattern": 0.8125,
+              "macro_social": 0.9375
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.875,
+              "micro_adjacency": 0.8333,
+              "meso_script": 0.875,
+              "work_pattern": 0.8333,
+              "macro_social": 0.9583
+            },
+            "h55b_steer_swap_old_leak": 0.0625,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.9796,
+              "auroc_dist_reg_vs_foreign": 0.997,
+              "auroc_dist_reg_vs_all_ood": 0.9883,
+              "auroc_margin_reg_vs_disrupted": 0.9531,
+              "auroc_margin_reg_vs_foreign": 0.9861,
+              "auroc_margin_reg_vs_all_ood": 0.9696,
+              "mean_7d_dist_reg": 0.44,
+              "mean_7d_dist_disrupted": 0.7743,
+              "mean_7d_dist_foreign": 0.8257
+            }
+          }
+        }
+      }
+    },
+    "falcon_mamba_7b_to_qwen3": {
+      "donor_native_en": 0.6042,
+      "donor_native_de": 0.4062,
+      "recip_native_en": 0.0,
+      "recip_blind_en": 0.0,
+      "layers": {
+        "mid": {
+          "zero_pattern_bridge": {
+            "h55a_1nn_en": {
+              "overall": 0.125,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.5,
+              "macro_social": 0.0
+            },
+            "h55a_1nn_de": {
+              "overall": 0.125,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.5,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_old_leak": 0.0,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.2066,
+              "auroc_dist_reg_vs_foreign": 0.1997,
+              "auroc_dist_reg_vs_all_ood": 0.2031,
+              "auroc_margin_reg_vs_disrupted": 0.3229,
+              "auroc_margin_reg_vs_foreign": 0.5,
+              "auroc_margin_reg_vs_all_ood": 0.4115,
+              "mean_7d_dist_reg": 0.8544,
+              "mean_7d_dist_disrupted": 0.846,
+              "mean_7d_dist_foreign": 0.8451
+            }
+          },
+          "in_domain_bridge": {
+            "h55a_1nn_en": {
+              "overall": 0.8542,
+              "micro_adjacency": 0.7083,
+              "meso_script": 1.0,
+              "work_pattern": 0.8333,
+              "macro_social": 0.875
+            },
+            "h55a_1nn_de": {
+              "overall": 0.7188,
+              "micro_adjacency": 0.4375,
+              "meso_script": 0.9375,
+              "work_pattern": 0.6875,
+              "macro_social": 0.8125
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_old_leak": 0.0,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.7843,
+              "auroc_dist_reg_vs_foreign": 0.7478,
+              "auroc_dist_reg_vs_all_ood": 0.7661,
+              "auroc_margin_reg_vs_disrupted": 0.7439,
+              "auroc_margin_reg_vs_foreign": 0.6727,
+              "auroc_margin_reg_vs_all_ood": 0.7083,
+              "mean_7d_dist_reg": 0.7266,
+              "mean_7d_dist_disrupted": 0.8221,
+              "mean_7d_dist_foreign": 0.8077
+            }
+          }
+        },
+        "late": {
+          "zero_pattern_bridge": {
+            "h55a_1nn_en": {
+              "overall": 0.125,
+              "micro_adjacency": 0.5,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55a_1nn_de": {
+              "overall": 0.125,
+              "micro_adjacency": 0.5,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_old_leak": 0.0,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.8681,
+              "auroc_dist_reg_vs_foreign": 0.9635,
+              "auroc_dist_reg_vs_all_ood": 0.9158,
+              "auroc_margin_reg_vs_disrupted": 0.73,
+              "auroc_margin_reg_vs_foreign": 0.9523,
+              "auroc_margin_reg_vs_all_ood": 0.8411,
+              "mean_7d_dist_reg": 0.8651,
+              "mean_7d_dist_disrupted": 0.8778,
+              "mean_7d_dist_foreign": 0.8831
+            }
+          },
+          "in_domain_bridge": {
+            "h55a_1nn_en": {
+              "overall": 0.9792,
+              "micro_adjacency": 0.9583,
+              "meso_script": 1.0,
+              "work_pattern": 0.9583,
+              "macro_social": 1.0
+            },
+            "h55a_1nn_de": {
+              "overall": 0.8906,
+              "micro_adjacency": 0.75,
+              "meso_script": 1.0,
+              "work_pattern": 0.9375,
+              "macro_social": 0.875
+            },
+            "h55b_steer_blind_en": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_blind_de": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_new": {
+              "overall": 0.0,
+              "micro_adjacency": 0.0,
+              "meso_script": 0.0,
+              "work_pattern": 0.0,
+              "macro_social": 0.0
+            },
+            "h55b_steer_swap_old_leak": 0.0,
+            "h55c_ood_deviation": {
+              "auroc_dist_reg_vs_disrupted": 0.9293,
+              "auroc_dist_reg_vs_foreign": 0.8767,
+              "auroc_dist_reg_vs_all_ood": 0.903,
+              "auroc_margin_reg_vs_disrupted": 0.9128,
+              "auroc_margin_reg_vs_foreign": 0.8533,
+              "auroc_margin_reg_vs_all_ood": 0.883,
+              "mean_7d_dist_reg": 0.4884,
+              "mean_7d_dist_disrupted": 0.793,
+              "mean_7d_dist_foreign": 0.7064
+            }
+          }
+        }
+      }
+    }
+  },
+  "elapsed_s": 843.4
+}

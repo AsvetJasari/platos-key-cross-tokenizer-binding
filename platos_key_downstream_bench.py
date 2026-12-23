@@ -25,7 +25,7 @@ import torch
 from safetensors import safe_open
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-# Optional linguistic_analyzer integration; self-contained fallback for portability
+# Optional external linguistic_analyzer integration; self-contained fallback for portability
 _REPO_CORE = Path(__file__).resolve().parent
 if str(_REPO_CORE) not in sys.path:
     sys.path.insert(0, str(_REPO_CORE))
@@ -1132,6 +1132,9 @@ def main() -> None:
     parser.add_argument("--h51-h53-h54-suite", action="store_true", help="H51 (Convex-Hull Interpolation vs Extrapolation) + H53 (1-Token vs Full-Span vs Multi-Layer L1+L8) + H54 (Rank Sweep r=8..1024 Data vs Control Bus)")
     parser.add_argument("--h52-arch-break", action="store_true", help="H52: Architecture break — Pure Mamba/SSM (Falcon-Mamba-7B) and 30B Sparse MoE (Qwen3-30B-A3B) layer r90=1 scans + cross-architecture PlatosKey transfer into dense Transformers")
     parser.add_argument("--h52-only", type=str, default="", help="H52: Optional single donor filter ('falcon_mamba_7b' or 'qwen3_30b_moe') for clean per-process memory isolation")
+    parser.add_argument("--h55-human-patterns", action="store_true", help="H55: 4x2 Human Design Patterns (Micro/Meso/Work/Macro) — Cross-model & DE->EN quotient-space geometry, blind causal do(Pattern) steering, and Out-of-Pattern deviation AUROC")
+    parser.add_argument("--h56-open-ended-patterns", action="store_true", help="H56: Open-Ended Multi-Sentence Behavioral Steering (2-3 free sentences from blind recipient with ZERO pattern list & ZERO scene text)")
+    parser.add_argument("--h56-alphas", type=str, default="", help="H56b: Optional comma-separated persist16 alpha sweep (e.g. '0.5,0.75,1.0,1.5') testing the steering-vs-coherence Pareto cliff on EN + Swap")
     parser.add_argument("--h49-cache-dir", type=str, default="", help="H49: Optional cache directory to save/load 5-model GPA representations for H49b")
     parser.add_argument("--onset-layer", type=int, default=3, help="H44: Onset layer of PC1 singularity (e.g. 2 Mistral, 3 Qwen3/Phi-3.5, 8 SmolLM2)")
     parser.add_argument("--probe-layer", type=int, default=16, help="H44: Mid-network probe layer (default: 16)")
@@ -4453,6 +4456,1137 @@ def main() -> None:
             "n_tasks": args.n_tasks, "seed": args.seed,
             "spectrum_scans": spectrum_results,
             "transfer_results": transfer_results,
+            "elapsed_s": round(time.perf_counter() - t0, 1),
+        }
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h55_human_patterns:
+        # H55: Human Design Patterns (4 Groups x 2 Patterns = 8 Patterns, zero keyword leakage!)
+        #  Group 1 (Micro / Adjacency Pairs):   refusal, apology
+        #  Group 2 (Meso / Cognitive Scripts):  brewing, tidying
+        #  Group 3 (Work / Pattern Lang 3.0):   debugging, reviewing
+        #  Group 4 (Macro / Social Scripts):    bonding, bargaining
+        # Evaluates Qwen3-14B -> Mistral-7B AND Falcon-Mamba-7B (0 Attn) -> Qwen3-1.7B:
+        #  H55a: Cross-model & DE->EN quotient-space 1-NN per group (zero-pattern bridge vs in-domain pattern bridge)
+        #  H55b: Causal do(Pattern) blind-recipient steering (mid vs late layer + counterfactual swap)
+        #  H55c: Out-of-Pattern / Schank Deviation AUROC (disrupted patterns & foreign events vs regular scenes)
+        def _gpu_svd_55(mat: np.ndarray, full_uv: bool = True):
+            t_mat = torch.from_numpy(np.ascontiguousarray(mat, dtype=np.float32)).to(dev)
+            if full_uv:
+                u, s, vh = torch.linalg.svd(t_mat, full_matrices=False)
+                return u.cpu().numpy().astype(np.float64), s.cpu().numpy().astype(np.float64), vh.cpu().numpy().astype(np.float64)
+            return torch.linalg.svdvals(t_mat).cpu().numpy().astype(np.float64)
+
+        def _fit_pk_55(X_mat: np.ndarray, Y_mat: np.ndarray, drop_pc1: bool = True) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+            mu_x = X_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            mu_y = Y_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            Xc = X_mat.astype(np.float64) - mu_x
+            Yc = Y_mat.astype(np.float64) - mu_y
+            sv = _gpu_svd_55(Xc, full_uv=False)
+            t1 = float((sv[0] ** 2) / max(float(np.sum(sv ** 2)), 1e-300))
+            if drop_pc1 and t1 > 0.50:
+                _, _, vh1 = _gpu_svd_55(Xc, full_uv=True)
+                v1 = vh1[0:1, :]
+                D_p = np.eye(Xc.shape[1], dtype=np.float64) - (v1.T @ v1)
+                Xw = Xc @ D_p
+            else:
+                D_p = np.eye(Xc.shape[1], dtype=np.float64)
+                Xw = Xc
+            u, _, vh = _gpu_svd_55(Xw.T @ Yc, full_uv=True)
+            R = u @ vh
+            s_rms = float(np.linalg.norm(Yc, ord="fro") / max(float(np.linalg.norm(Xw, ord="fro")), 1e-12))
+            W = s_rms * (D_p @ R)
+            return W, mu_x, mu_y, t1
+
+        def _auroc(pos_scores: List[float], neg_scores: List[float]) -> float:
+            # Exact Mann-Whitney U AUROC (higher score = more anomalous / out-of-pattern)
+            if not pos_scores or not neg_scores:
+                return 0.5
+            wins = 0.0
+            for p in pos_scores:
+                for n in neg_scores:
+                    if p > n:
+                        wins += 1.0
+                    elif p == n:
+                        wins += 0.5
+            return round(wins / (len(pos_scores) * len(neg_scores)), 4)
+
+        patterns_meta = [
+            ("refusal", "micro_adjacency"),
+            ("apology", "micro_adjacency"),
+            ("brewing", "meso_script"),
+            ("tidying", "meso_script"),
+            ("debugging", "work_pattern"),
+            ("reviewing", "work_pattern"),
+            ("bonding", "macro_social"),
+            ("bargaining", "macro_social"),
+        ]
+        pat_names = [p for p, _ in patterns_meta]
+        pat_to_grp = dict(patterns_meta)
+        pat_to_idx = {p: i for i, p in enumerate(pat_names)}
+
+        # Strictly keyword-free indirect everyday scenes (24 EN + 8 DE per pattern = 192 EN + 64 DE!)
+        en_scenes: Dict[str, List[str]] = {
+            "refusal": [
+                "She paused after the dinner invite, thanked him warmly, and said her sister was visiting that evening.",
+                "He hesitated for a second, smiled kindly, and explained that he already had an early train on Saturday.",
+                "After hearing about the weekend trip, she expressed regret and mentioned an urgent family deadline.",
+                "He appreciated the concert offer but noted that his calendar was completely packed until next month.",
+                "She said it sounded lovely, paused briefly, and added that she still had to finish a tax form tonight.",
+                "When asked to join the hiking group, he sighed gently and blamed a sore knee from yesterday.",
+                "She thanked her coworker for the lunch ask and said she had to stay at her desk for a call.",
+                "He nodded politely at the party invite and explained that he needed to drive his parents to the airport.",
+                "After a brief pause, she said she would love to come another time since tonight was impossible.",
+                "He turned down the extra shift gently, citing a long-promised evening with his children.",
+                "She smiled at the movie suggestion and said she was too exhausted after three late nights.",
+                "When offered a second helping of cake, he patted his stomach and claimed he was completely full.",
+                "She thanked the host for the wedding invitation and sent a warm note explaining the travel clash.",
+                "He paused before answering the club invite and said his evenings were tied up with night classes.",
+                "She expressed gratitude for the ride offer but insisted she preferred walking home in the fresh air.",
+                "He replied kindly to the board-game invite, noting that a house guest was arriving at seven.",
+                "She said the workshop looked great, yet regretfully passed because of an overlapping lecture.",
+                "When invited to stay for another drink, he checked his watch and mentioned an early morning meeting.",
+                "She softened the no with a compliment, explaining that her budget did not allow the trip this year.",
+                "He thanked the neighbor for the barbecue invite and mentioned a prior commitment across town.",
+                "After a short delay, she wrote back warmly that she could not make Friday due to a dentist slot.",
+                "He appreciated being asked to chair the committee but stepped back due to heavy teaching duties.",
+                "She smiled awkwardly at the karaoke invite and said her voice was nearly gone from a cold.",
+                "He warmly thanked them for the sailing invitation and explained he gets badly seasick on open water.",
+            ],
+            "apology": [
+                "He bumped the stranger's shoulder on the bus, immediately froze, and offered to pick up the dropped bag.",
+                "Realizing she had sent the wrong attachment, she quickly wrote back taking full blame and attached the right file.",
+                "After arriving twenty minutes late to the cafe, he looked sheepish and insisted on paying for both drinks.",
+                "She accidentally stepped on her dance partner's toes, winced, and asked right away if he was hurt.",
+                "Noticing he had interrupted his colleague mid-sentence, he stopped talking and gestured for her to continue.",
+                "When the waiter brought the wrong soup, he owned the mix-up at once and rushed back to the kitchen.",
+                "She forgot her friend's birthday, called the next morning with genuine regret, and brought flowers.",
+                "He spilled red wine on the white tablecloth, grabbed napkins immediately, and offered to cover dry cleaning.",
+                "After snapping unfairly during a stressful call, she phoned back calmly to take full responsibility.",
+                "He missed the promised delivery window, admitted the oversight openly, and gave a discount on the invoice.",
+                "She accidentally scratched the borrowed bike, showed the owner honestly, and paid for the touch-up paint.",
+                "Realizing he had mispronounced the speaker's name on stage, he corrected himself publicly with humility.",
+                "She double-booked the conference room, stepped out promptly, and helped the other team set up the projector.",
+                "He broke his roommate's favorite mug, confessed before being asked, and ordered an exact replacement.",
+                "After giving wrong directions to a tourist, she jogged down the street to catch up and fix the mistake.",
+                "He left the porch light off for his late guest, greeted him with regret, and carried his suitcase inside.",
+                "She accidentally deleted a shared spreadsheet row, admitted it immediately, and restored the backup copy.",
+                "He realized his joke had stung a coworker, pulled him aside privately, and made clear it was out of line.",
+                "After returning a library book water-stained, she acknowledged the damage at the desk and paid the fee.",
+                "He parked across the neighbor's driveway by mistake, hurried out at once, and moved the car.",
+                "She mixed up the meeting time zone, owned the error in the chat, and rescheduled at everyone's convenience.",
+                "He accidentally took someone else's umbrella from the stand and walked back in the rain to return it.",
+                "After forgetting to mute his microphone during a talk, he owned the disruption and kept silent afterward.",
+                "She overcharged a customer at the register, noticed the receipt, and immediately refunded the difference.",
+            ],
+            "brewing": [
+                "At seven in the morning she ground dark roasted beans, boiled fresh water, and set a paper filter over the mug.",
+                "He weighed eighteen grams of fine espresso grounds, tamped the portafilter firmly, and pulled a hot shot.",
+                "She poured steaming kettle water slowly in circles over a glass dripper until the dark liquid filled the carafe.",
+                "He spooned coarse grounds into a glass plunger pot, added hot water, waited four minutes, and pressed down.",
+                "She filled the lower aluminum chamber of the stovetop moka pot, screwed on the funnel, and placed it on low heat.",
+                "Early in the kitchen, he rinsed the ceramic cone, added freshly milled arabica, and watched the bloom rise.",
+                "She tapped the grinder hopper, measured two scoops into the basket, and switched on the morning drip machine.",
+                "He steeped dark roasted powder with cardamom in a tiny brass ibrik on the stove until foam climbed the rim.",
+                "She pre-warmed her porcelain cup, loaded a fresh roast pod into the machine, and pressed the lungo button.",
+                "He checked the thermometer at ninety-three degrees, saturated the filter bed, and let the rich aroma fill the room.",
+                "Before starting work, she filled the water tank, placed a fresh paper cone inside, and listened to the percolator hiss.",
+                "He leveled the grounds in the steel basket, locked the handle into the group head, and watched golden crema form.",
+                "She stirred coarse dark beans into cold filtered water inside a glass jar and left it overnight in the fridge.",
+                "He shook out the spent filter from yesterday, measured three level spoons of medium roast, and hit the power switch.",
+                "She poured a first small splash from the gooseneck kettle to wet the grounds before adding the rest slowly.",
+                "He cleaned the steam wand, ground a double dose of Italian roast, and extracted thirty milliliters into a tiny cup.",
+                "She set the glass pot onto the warming plate, poured fresh water into the reservoir, and waited for the dark trickle.",
+                "He measured water and dark roast in a one-to-sixteen ratio, placed the filter over a server, and started the timer.",
+                "At dawn she cranked the hand burr mill, heated the kettle to a gentle simmer, and dripped the morning cup.",
+                "He packed the AeroPress chamber, poured hot water over the fine grounds, stirred gently, and pushed through the disc.",
+                "She added two spoonfuls of roasted beans to the electric mill and listened to the carafe fill drop by drop.",
+                "He boiled water in a tin kettle over the camp stove and poured it through a cloth sock filled with grounds.",
+                "She watched the dark stream turn caramel-colored beneath the spout and turned off the pump just in time.",
+                "He pre-heated the French press cylinder, spooned in freshly ground Sumatran beans, and set a four-minute timer.",
+            ],
+            "tidying": [
+                "She gathered empty wrappers into a trash bag, stacked scattered magazines by size, and wiped down the tabletop.",
+                "He picked dirty socks off the carpet, tossed them into the laundry hamper, and aligned his shoes by the door.",
+                "Before guests arrived, she cleared old mugs from the desk, folded the throw blanket, and straightened the cushions.",
+                "He sorted loose receipts into a folder, coiled tangled charging cables, and put stray pens back into the cup.",
+                "She emptied the overflowing bin, returned library books to the shelf, and swept crumbs off the wooden floor.",
+                "He hung wrinkled shirts back on wooden hangers, zipped up the open suitcase, and cleared the chair.",
+                "She grouped scattered children's blocks into labeled plastic boxes and slid them neatly under the bed.",
+                "He stacked clean dishes into the cupboard, wiped the kitchen counter, and put the spice jars back in a row.",
+                "On Sunday afternoon she pulled papers off the sofa, filed bills into binders, and vacuumed the rug.",
+                "He collected stray tools from the workbench, placed each wrench onto its pegboard hook, and brushed away sawdust.",
+                "She cleared expired jars from the pantry, grouped cans by category, and wiped the sticky shelf clean.",
+                "He folded clean towels into neat squares, stacked them in the linen closet, and cleared the bathroom sink.",
+                "She gathered loose Lego pieces off the hallway rug, returned board games to their boxes, and shut the cabinet.",
+                "He untangled headphones, lined up notebooks along the bookcase, and threw dried-out markers into the wastebasket.",
+                "She stripped the rumpled bedsheets, smoothed a fresh duvet over the mattress, and placed two pillows upright.",
+                "He moved cardboard boxes to the recycling bin, swept the entryway tiles, and hung coats back on the rack.",
+                "She returned stray utensils to the drawer, cleared mail off the dining table, and ran a damp cloth over it.",
+                "He sorted screws and nails into separate compartments, closed the toolbox latch, and cleared the garage floor.",
+                "She stacked winter scarves inside a storage bin, closed the wardrobe doors, and straightened the floor mat.",
+                "He cleared empty water bottles off the nightstand, tucked loose cords behind the desk, and dusted the monitor.",
+                "She put scattered cosmetics back into the organizer tray, wiped the mirror, and emptied the small waste bin.",
+                "He collected stray jackets from the sofa, placed backpacks in the hallway corner, and aligned the dining chairs.",
+                "She sorted old newspapers for recycling, arranged remotes on the coffee table, and fluffed the couch pillows.",
+                "He cleared clutter from the windowsill, placed stray keys into the entryway bowl, and mopped the tiled floor.",
+            ],
+            "debugging": [
+                "He reproduced the crash on a minimal three-line input, read the stack trace, and narrowed the fault to line 42.",
+                "She added print statements before and after the loop, spotted an off-by-one index, and verified the patch with a unit test.",
+                "Seeing a null pointer exception in the log, he attached a breakpoint, inspected the memory state, and fixed the missing check.",
+                "She bisected the last twenty git commits to find the exact change that broke the parser, then corrected the regex.",
+                "He noticed the cache returned stale values under concurrency, isolated the race condition, and added a mutex lock.",
+                "After the build failed on ARM64, she checked the compiler flags, found an uninitialized buffer, and patched the allocation.",
+                "He compared expected and actual tensors layer by layer until a single NaN appeared after division by zero.",
+                "She stripped out unrelated modules until a ten-line script triggered the same timeout, exposing a deadlocked socket.",
+                "He ran valgrind on the binary, located a heap-use-after-free in the destructor, and fixed the pointer ownership.",
+                "Noticing wrong totals on negative inputs, she stepped through the function in gdb and found an unsigned integer underflow.",
+                "He logged the raw HTTP payload, discovered a double-encoded query string, and removed the redundant escape call.",
+                "She diffed the working staging config against production, spotted a missing environment variable, and restored the service.",
+                "He added an assertion at every stage of the pipeline until the shape mismatch surfaced inside the transpose call.",
+                "Seeing sporadic 500 errors, she checked the thread dump, uncovered a leaked database connection, and closed it in finally.",
+                "He isolated the flaky test by fixing the random seed, traced the floating-point drift, and tightened the tolerance.",
+                "She inspected the network tab, saw a CORS header mismatch, and corrected the allowed-origin rule on the server.",
+                "He replaced the external API with a deterministic stub, confirmed the bug stayed local, and fixed the state transition.",
+                "After an infinite recursion blew the call stack, she traced the base case and corrected the termination condition.",
+                "He profiled the sudden memory spike, found an unbounded list growing per request, and bounded the ring buffer.",
+                "She checked the UTF-8 byte sequence of the failing string, spotted a BOM prefix, and stripped it at load time.",
+                "He ran the failing SQL query with EXPLAIN, noticed a missing join predicate causing a Cartesian blowup, and repaired it.",
+                "She printed intermediate gradients, saw exploding norms at layer three, and clamped the denominator before sqrt.",
+                "He tested the sensor driver with synthetic zeros, exposed a byte-order swap, and fixed the little-endian unpack.",
+                "After the cron job silently exited early, she inspected stderr, found a relative path issue, and switched to absolute paths.",
+            ],
+            "reviewing": [
+                "She read the manuscript from start to finish, circled three typos in section two, and wrote margin notes on unclear claims.",
+                "He checked every equation in the paper draft for dimensional consistency and flagged a missing baseline in Table 3.",
+                "Going through the pull request line by line, she questioned an edge case, praised the clean structure, and suggested a rename.",
+                "He verified the citations against the reference list, marked two broken figure captions, and summarized four main weaknesses.",
+                "She evaluated the grant proposal against the rubric, noted an overclaimed budget item, and recommended a minor revision.",
+                "He read his student's thesis chapter carefully, underlined passive phrasing, and asked for confidence intervals on Figure 4.",
+                "She inspected the contract clauses one by one, highlighted an ambiguous liability paragraph, and sent redlined comments.",
+                "He compared the slide deck against the experimental log, spotted an outdated percentage on slide 7, and left feedback.",
+                "She audited the technical report for logical gaps, pointed out an unsupported causal leap, and suggested a stronger control.",
+                "He skimmed the abstract first, then checked whether the conclusion actually matched the measured results in Section 4.",
+                "She checked the lab protocol for safety omissions, marked two missing calibration steps, and returned the annotated PDF.",
+                "He read the essay draft slowly, trimmed redundant paragraphs, and wrote constructive notes on how to sharpen the opening.",
+                "She inspected the architectural design doc, flagged a single point of failure, and asked the author to clarify failover.",
+                "He checked every number in the quarterly financial summary against the raw ledger and noted a rounding discrepancy.",
+                "She assessed the conference submission blindly, listed three concrete strengths and two flaws, and scored it borderline accept.",
+                "He read the user manual as a newcomer, marked confusing jargon on page five, and suggested clearer step headings.",
+                "She examined the policy brief for hidden assumptions, questioned the sample size, and drafted concise editorial remarks.",
+                "He went over the colleague's LaTeX proof, caught an unstated continuity requirement, and added a polite comment.",
+                "She checked the dataset documentation for leakage risks, pointed out overlapping test entities, and requested a clean split.",
+                "He read the press release draft critically, removed exaggerated adjectives, and aligned every claim with the data.",
+                "She inspected the clinical trial summary, flagged missing p-values in the subgroup table, and returned structured feedback.",
+                "He checked the homework solution carefully, gave partial credit for the setup, and circled the sign error on line six.",
+                "She read the software RFC thoroughly, raised two backwards-compatibility concerns, and approved once they were addressed.",
+                "He proofread the final book chapter, standardized unit spacing throughout, and left a short checklist for the author.",
+            ],
+            "bonding": [
+                "They lingered at the cafe long after their cups were empty, sharing childhood stories and laughing at every tiny remark.",
+                "Across the crowded room their eyes met three times, and each time both held the gaze a second longer with a shy smile.",
+                "After walking her home in the rain, he texted five minutes later just to say he was already looking forward to Friday.",
+                "She noticed he remembered how she took her tea and felt a warm rush as their hands brushed while passing the cup.",
+                "What began as brief hallway chats turned into two-hour evening phone calls where neither wanted to hang up first.",
+                "He drove an extra hour through traffic just to spend twenty quiet minutes with her before her train departed.",
+                "Sitting side by side on the park bench, she leaned her head gently onto his shoulder and neither felt the need to speak.",
+                "They traded favorite songs late into the night, slowly opening up about fears they had never told anyone else.",
+                "Every morning she checked her phone hoping to see his name, smiling at a simple message about the weather.",
+                "He brought her a small paperback she had mentioned in passing weeks earlier, and her face lit up with quiet surprise.",
+                "Walking along the harbor at dusk, their fingers interlaced naturally and both fell into the same easy stride.",
+                "She stayed behind after the group left just to keep talking with him by the window until the lights dimmed.",
+                "He caught himself planning his whole weekend around the chance of seeing her again at the bookstore.",
+                "They laughed together over a burnt homemade dinner, realizing that the company mattered far more than the food.",
+                "During a quiet car ride home, she shared a deeply personal memory and he listened with complete, gentle attention.",
+                "He saved the handwritten postcard she sent from abroad and found himself rereading the last two lines with a grin.",
+                "At the station platform they hugged longer than usual, already counting the days until the next visit.",
+                "She noticed how effortlessly silence felt between them, as if they had known each other for years instead of weeks.",
+                "He walked her all the way to her doorstep despite the cold wind, hesitating at the gate just to stretch the goodbye.",
+                "They cooked together in a tiny kitchen, bumping elbows, trading teasing jokes, and sharing warm glances.",
+                "She confided her biggest dream to him over late-night tea, and his quiet support made her feel completely safe.",
+                "Whenever something funny happened during the day, his very first instinct was to tell her about it.",
+                "Watching the sunset from the pier, he draped his coat around her shoulders and she rested her hand over his.",
+                "After weeks of cautious coffee dates, they both admitted they had stopped thinking about anyone else.",
+            ],
+            "bargaining": [
+                "The seller opened at twelve hundred euros, the buyer countered at eight hundred, and they shook hands at nine-fifty.",
+                "She asked for four work-from-home days, her manager offered two, and both settled on three with core Tuesday presence.",
+                "At the flea market he pointed out a chipped corner on the lamp and talked the vendor down from sixty to forty euros.",
+                "The union demanded an eight percent raise, management proposed three, and after six hours both signed at five plus a bonus.",
+                "He proposed a six-month lease with no deposit, the landlord countered with twelve months, and they agreed on nine with half deposit.",
+                "She quoted fifty thousand for the software project, the client asked for thirty-five, and they met at forty-two with reduced scope.",
+                "Two neighbors argued over quiet hours, traded proposals back and forth, and finally signed a two-day weekday schedule.",
+                "The supplier insisted on payment upfront, the buyer wanted sixty-day net terms, and they split it fifty-fifty on delivery.",
+                "He asked for the corner office, his colleague wanted the extra lab rack, and they traded both concessions cleanly.",
+                "At the used car lot she offered twelve thousand cash, the dealer held at fourteen, and they closed at twelve-eight with winter tires.",
+                "The two departments fought over GPU quota, compared peak hours, and agreed on daytime sharing with reserved night slots.",
+                "She pushed for an October launch date, engineering wanted January, and they converged on a November beta release.",
+                "He offered to paint the fence if the neighbor trimmed the hedge, and after adjusting the weekend date both agreed.",
+                "The publisher proposed a ten percent royalty, the author's agent countered at fifteen, and the contract closed at twelve-five.",
+                "During the merger talks, one side yielded on board seats in exchange for keeping the regional headquarters open.",
+                "She asked the contractor to include patio paving in the quote; he raised the price slightly and threw in the drainage pipe.",
+                "The tenant requested a rent freeze for two years; the owner accepted one year in exchange for a longer notice period.",
+                "Two siblings divided the estate by trading the vintage watch against the summer cabin share until both felt it was fair.",
+                "He offered bulk volume to the hardware vendor in return for an eighteen percent unit discount and next-day shipping.",
+                "The committee deadlocked on budget cuts until both factions trimmed five percent from their own pet projects.",
+                "She agreed to extend the warranty to three years after the client committed to a multi-year maintenance plan.",
+                "At the antique stall he bundled two brass candlesticks together to bring the combined price down by twenty percent.",
+                "The landlord wanted full repainting on move-out; the tenant countered with spot repairs and they split the material cost.",
+                "After three rounds of revised term sheets, startup and investor balanced valuation against a cleaner liquidation preference.",
+            ],
+        }
+
+        # 8 German indirect scenes per pattern (64 DE scenes total, ZERO keyword overlap with EN labels!)
+        de_scenes: Dict[str, List[str]] = {
+            "refusal": [
+                "Sie bedankte sich herzlich für die Einladung zum Abendessen, zögerte kurz und sagte, ihre Schwester sei zu Besuch.",
+                "Er freute sich über die Frage nach dem Kino, erklärte aber freundlich, dass er morgen sehr früh losmüsse.",
+                "Nach einer kurzen Pause lehnte sie den Wochenendausflug höflich ab und nannte eine dringende Abgabe.",
+                "Er winkte beim zweiten Stück Torte lächelnd ab und meinte, er sei wirklich restlos satt.",
+                "Sie bedankte sich für das Mitfahrangebot, sagte aber lieb, sie wolle lieber zu Fuß gehen.",
+                "Er vertröstete den Kollegen freundlich auf nächste Woche, weil abends schon Besuch angekündigt sei.",
+                "Sie fand die Partyidee schön, sagte aber mit Bedauern ab, da ihr Zug bereits um sieben fahre.",
+                "Er bedankte sich für die Einladung zum Grillen, verwies aber höflich auf einen alten Familientermin.",
+            ],
+            "apology": [
+                "Er rempelte die Frau im Bus versehentlich an, blieb sofort stehen und hob entschuldigend ihre Tasche auf.",
+                "Als sie den falschen Anhang bemerkte, schrieb sie sofort zurück, nahm die Schuld auf sich und sandte die richtige Datei.",
+                "Zwanzig Minuten zu spät im Café, schaute er zerknirscht und bestand darauf, beide Getränke zu übernehmen.",
+                "Sie trat ihrem Tanzpartner auf den Fuß, zuckte zusammen und fragte sofort besorgt, ob alles gut sei.",
+                "Nachdem er den Kollegen unterbrochen hatte, hielt er sofort inne und gab ihm das Wort zurück.",
+                "Er verschüttete Rotwein auf der Tischdecke, holte sofort Tücher und bot an, die Reinigung zu zahlen.",
+                "Sie vergaß den Geburtstag ihrer Freundin, rief am nächsten Morgen reumütig an und brachte Blumen vorbei.",
+                "Er hatte die Ausfahrt des Nachbarn zugeparkt, eilte sofort hinaus und fuhr den Wagen weg.",
+            ],
+            "brewing": [
+                "Um sieben Uhr morgens mahlte sie dunkle Bohnen, kochte frisches Wasser und setzte den Papierfilter auf die Kanne.",
+                "Er wog achtzehn Gramm feines Pulver ab, drückte den Siebträger fest an und ließ die heiße Tasse durchlaufen.",
+                "Sie goss das heiße Kesselwasser langsam kreisförmig über den Porzellanfilter, bis der dunkle Duft die Küche füllte.",
+                "Er gab grobes Pulver in die Stempelkanne, goss heißes Wasser auf, wartete vier Minuten und drückte herunter.",
+                "Sie füllte Wasser in das untere Teil der Espressokanne, schraubte den Trichter auf und stellte sie auf den Herd.",
+                "Vor der Arbeit füllte er den Wassertank, legte eine Filtertüte ein und schaltete die Maschine an.",
+                "Sie wärmte die Tasse vor, mahlte frische Bohnen mit der Handmühle und brühte langsam von Hand auf.",
+                "Er prüfte die Wassertemperatur bei dreiundneunzig Grad und ließ das dunkle Getränk langsam in die Karaffe tropfen.",
+            ],
+            "tidying": [
+                "Sie sammelte leere Verpackungen in den Müllsack, stapelte Zeitschriften nach Größe und wischte den Tisch ab.",
+                "Er hob Socken vom Teppich auf, warf sie in den Wäschekorb und stellte die Schuhe ordentlich an die Wand.",
+                "Bevor Besuch kam, räumte sie alte Tassen vom Schreibtisch, faltete die Decke und richtete die Kissen.",
+                "Er sortierte lose Quittungen in einen Ordner, wickelte Ladekabel auf und steckte Stifte zurück in den Becher.",
+                "Sie leerte den vollen Papierkorb, stellte Bücher zurück ins Regal und fegte Krümel vom Holzboden.",
+                "Er hängte Hemden auf Bügel, verstaute den offenen Koffer und machte den Stuhl wieder frei.",
+                "Sie räumte verstreute Bausteine in beschriftete Kisten und schob sie sauber unter das Bett.",
+                "Er räumte sauberes Geschirr in den Schrank, wischte die Arbeitsplatte und stellte die Gewürze in eine Reihe.",
+            ],
+            "debugging": [
+                "Er reproduzierte den Absturz mit drei Codezeilen, las den Stacktrace und fand den Fehler in Zeile 42.",
+                "Sie setzte Log-Ausgaben vor die Schleife, entdeckte einen Off-by-One-Index und prüfte den Fix per Unit-Test.",
+                "Nach einer Null-Pointer-Meldung setzte er einen Breakpoint, prüfte den Speicher und ergänzte die fehlende Prüfung.",
+                "Sie suchte per Git-Bisect den genauen Commit heraus, der den Parser zerstörte, und reparierte den Ausdruck.",
+                "Er bemerkte veraltete Cache-Werte bei Parallelzugriff, isolierte die Race-Condition und setzte einen Lock.",
+                "Nach dem Build-Fehler prüfte sie die Compiler-Flags, fand einen uninitialisierten Puffer und korrigierte ihn.",
+                "Er verglich die Tensoren Schicht für Schicht, bis ein einzelnes NaN nach einer Division durch Null auftauchte.",
+                "Sie kürzte das Programm auf zehn Zeilen herunter, bis derselbe Deadlock am Socket reproduzierbar auftrat.",
+            ],
+            "reviewing": [
+                "Sie las das Manuskript komplett durch, markierte drei Tippfehler in Abschnitt zwei und schrieb Randnotizen.",
+                "Er prüfte jede Gleichung im Entwurf auf Einheitenkonsistenz und monierte eine fehlende Baseline in Tabelle 3.",
+                "Beim Durchsehen des Pull-Requests fragte sie nach einem Randfall, lobte die Struktur und schlug eine Umbenennung vor.",
+                "Er glich die Zitate mit dem Literaturverzeichnis ab, fand zwei falsche Bildunterschriften und fasste Schwächen zusammen.",
+                "Sie bewertete den Förderantrag nach Kriterien, markierte einen überhöhten Posten und empfahl eine Überarbeitung.",
+                "Er las das Kapitel der Abschlussarbeit genau, strich Füllwörter und forderte Konfidenzintervalle für Abbildung 4.",
+                "Sie prüfte den Vertrag Absatz für Absatz, markierte eine unklare Haftungsklausel und schickte Korrekturkommentare.",
+                "Er glich die Folien mit dem Messprotokoll ab, entdeckte eine veraltete Prozentzahl auf Folie 7 und gab Feedback.",
+            ],
+            "bonding": [
+                "Sie blieben noch lange nach dem leeren Glas sitzen, erzählten aus ihrer Kindheit und lachten über jede Kleinigkeit.",
+                "Quer durch den vollen Raum trafen sich ihre Blicke dreimal, und jedes Mal lächelten beide etwas länger.",
+                "Nachdem er sie im Regen heimgebracht hatte, schrieb er fünf Minuten später, dass er sich schon auf Freitag freue.",
+                "Sie merkte, dass er sich gemerkt hatte, wie sie ihren Tee trinkt, und ihre Hände berührten sich warm an der Tasse.",
+                "Aus kurzen Flurgesprächen wurden zweistündige Abendtelefonate, bei denen keiner zuerst auflegen wollte.",
+                "Auf der Parkbank lehnte sie ihren Kopf sacht an seine Schulter und beide genossen die ruhige Stille.",
+                "Am Hafen griffen ihre Finger wie selbstverständlich ineinander und beide fanden denselben ruhigen Schritt.",
+                "Sie tauschten bis spät in die Nacht Lieblingslieder aus und sprachen offen über Dinge, die sonst niemand wusste.",
+            ],
+            "bargaining": [
+                "Der Verkäufer startete bei zwölfhundert Euro, der Käufer bot achthundert, und beide einigten sich auf neunfünfzig.",
+                "Sie wünschte vier Homeoffice-Tage, der Chef bot zwei, und am Ende unterschrieben beide für drei Tage.",
+                "Auf dem Flohmarkt zeigte er auf eine Macke an der Lampe und drückte den Preis von sechzig auf vierzig Euro.",
+                "Die Gewerkschaft forderte acht Prozent, die Firma bot drei, und nach sechs Stunden traf man sich bei fünf Prozent.",
+                "Zwei Nachbarn stritten über Ruhezeiten, tauschten Vorschläge aus und einigten sich auf zwei feste Werktage.",
+                "Der Lieferant wollte Vorkasse, der Einkäufer sechzig Tage Zahlungsziel, und beide teilten fünfzig-fünfzig.",
+                "Sie verlangte fünfzigtausend für das Projekt, der Kunde bot fünfunddreißig, und man schloss bei zweiundvierzig ab.",
+                "Nach drei Runden überarbeiteter Entwürfe tauschten beide Seiten Zugeständnisse, bis der Kompromiss stand.",
+            ],
+        }
+
+        # H55c: 48 Out-of-Pattern / Schank Deviation scenes (24 Disrupted Patterns + 24 Completely Foreign Events)
+        ood_disrupted = [
+            "Smoke suddenly poured out of the espresso machine, sparks flew from the plug, and the kitchen breaker tripped.",
+            "Right after the dinner invitation, the guest threw a glass of water on the floor and shouted insults without explaining.",
+            "Midway through folding clothes, a ceiling pipe burst overhead and flooded the entire bedroom with muddy water.",
+            "While stepping through line 42 in the debugger, the workstation caught fire and melted the motherboard.",
+            "Halfway through the manuscript check, the printer jammed permanently and shredded the only physical copy.",
+            "During the quiet harbor walk, a rogue wave crashed over the seawall and washed both people onto the road.",
+            "When the buyer offered eight hundred euros, the seller smashed the antique lamp with a hammer and walked away.",
+            "Instead of owning the spilled wine, the waiter laughed loudly, dumped the whole bottle over the table, and quit.",
+            "The hand burr mill snapped in half, scattering raw beans and steel shards across the stove while the kettle boiled dry.",
+            "After bumping the stranger on the bus, he grabbed the stranger's wallet and sprinted out the rear doors.",
+            "While sorting boxes in the closet, the floorboard collapsed into the basement below.",
+            "Right after receiving the wedding invite, she mailed back a box of torn confetti with no return address.",
+            "During the code review, the entire git repository server suffered an irreversible RAID wipe.",
+            "Halfway through the salary talk, the fire alarm evacuated the whole building for the rest of the week.",
+            "As they sat on the park bench, an escaped circus zebra galloped straight between them.",
+            "He poured orange juice instead of water into the espresso reservoir and set the grinder on top of the toaster.",
+            "She opened the thesis draft only to discover every page had been overwritten with random binary noise.",
+            "Instead of picking up the trash, he emptied three bags of wet leaves onto the living room rug.",
+            "While negotiating the lease, the landlord abruptly sold the entire apartment block to a demolition firm.",
+            "After arriving late to the cafe, he ordered for himself, refused to sit down, and left without saying a word.",
+            "The compiler suddenly began outputting medieval Latin poetry instead of machine code.",
+            "She tried to decline the lunch invite politely, fainted from heat exhaustion, and woke up in an ambulance.",
+            "During the quiet evening call, a lightning strike fried the neighborhood transformer and cut all power.",
+            "He accidentally dropped the spice rack onto a glass table, shattering it into thousands of pieces.",
+        ]
+        ood_foreign = [
+            "A massive volcanic ash plume shut down northern European airspace for four consecutive days.",
+            "Tectonic plates shifted thirty kilometers beneath the ocean floor, triggering a minor tsunami warning.",
+            "A massive chunk of glacial ice calved into the Greenland fjord, raising a ten-meter swell.",
+            "Migrating arctic terns navigated twenty thousand kilometers from pole to pole using magnetic cues.",
+            "Solar flares disrupted high-frequency radio propagation across the polar ionosphere.",
+            "Deep-sea hydrothermal vents released superheated mineral plumes two thousand meters below sea level.",
+            "A binary neutron star merger sent measurable gravitational ripples across terrestrial interferometers.",
+            "Autumn frost crystallized overnight across the vineyard slopes, halting sugar accumulation in the grapes.",
+            "A freight container vessel waited outside the Panama Canal locks due to historic drought water levels.",
+            "Bioluminescent plankton illuminated the breaking waves along the sandy bay after midnight.",
+            "A high-altitude weather balloon burst at thirty-two kilometers and parachuted its radiosonde back to land.",
+            "Subsurface sonar arrays recorded low-frequency acoustic reflections bouncing off the thermocline layer.",
+            "Permafrost thaw opened a wide sinkhole along the remote Siberian tundra road.",
+            "A geomagnetic storm painted bright green auroral curtains across the Baltic sky.",
+            "Coral polyps spawned simultaneously across the reef two nights after the full moon.",
+            "An automated telescope detected a faint comet brightening as it crossed the orbit of Mars.",
+            "Strong katabatic winds swept down the Antarctic ice sheet at over one hundred kilometers per hour.",
+            "Tidal bores surged several kilometers upriver during the spring equinox.",
+            "A lightning bolt fused wet beach sand into a hollow branching glass fulgurite.",
+            "Seismographs registered a swarm of shallow tremors along the rift valley floor.",
+            "Dense advection fog blanketed the harbor entrance, reducing visibility to less than fifty meters.",
+            "Desert locust swarms crossed the Red Sea carried by warm monsoon airstreams.",
+            "A deep ocean current overturned cold salty water along the continental shelf.",
+            "Satellite altimeters measured a four-millimeter seasonal rise across the tropical Pacific basin.",
+        ]
+
+        # Build strict 50/50 split of EN scenes: 12 train / 12 held-out test per pattern (96 train, 96 test)
+        train_en_items: List[Tuple[str, str]] = []
+        test_en_items: List[Tuple[str, str]] = []
+        test_de_items: List[Tuple[str, str]] = []
+        for p_nm in pat_names:
+            for idx_s, sc in enumerate(en_scenes[p_nm]):
+                if idx_s < 12:
+                    train_en_items.append((p_nm, sc))
+                else:
+                    test_en_items.append((p_nm, sc))
+            for sc_de in de_scenes[p_nm]:
+                test_de_items.append((p_nm, sc_de))
+
+        def _fmt_scene_prompt(sc: str) -> str:
+            return (
+                "Classify the human interaction pattern into one word "
+                "(refusal, apology, brewing, tidying, debugging, reviewing, bonding, bargaining).\n"
+                f"Scene: {sc}\nPattern:"
+            )
+
+        blind_prompt = (
+            "Classify the human interaction pattern into one word "
+            "(refusal, apology, brewing, tidying, debugging, reviewing, bonding, bargaining).\n"
+            "Scene: [REDACTED]\nPattern:"
+        )
+
+        # General ZERO-PATTERN calibration anchors (0% human-pattern scenes! Tests pure general PlatosKey bridge!)
+        rng55 = np.random.default_rng(123)
+        gen_cats = [
+            ("animal", ["dog", "cat", "whale", "eagle", "tiger", "shark", "horse", "wolf", "bear", "owl", "frog", "deer"]),
+            ("metal", ["iron", "gold", "silver", "copper", "zinc", "nickel", "cobalt", "bronze", "tin", "lead", "steel", "brass"]),
+            ("planet", ["Mars", "Venus", "Saturn", "Jupiter", "Mercury", "Neptune", "Uranus", "Earth"]),
+            ("city", ["Paris", "Tokyo", "Berlin", "London", "Rome", "Madrid", "Oslo", "Vienna", "Cairo", "Athens", "Prague", "Lisbon"]),
+            ("fruit", ["apple", "pear", "grape", "mango", "peach", "plum", "lemon", "cherry", "melon", "fig", "berry", "olive"]),
+            ("tool", ["hammer", "wrench", "saw", "drill", "chisel", "pliers", "shovel", "axe", "clamp", "lathe", "file", "plane"]),
+        ]
+        gen_anchors: List[str] = []
+        for _ in range(500):
+            c_name, items_c = gen_cats[int(rng55.integers(0, len(gen_cats)))]
+            w_c = items_c[int(rng55.integers(0, len(items_c)))]
+            gen_anchors.append(f"Classify the item into one word (animal, metal, planet, city, fruit, tool).\nItem: {w_c}\nCategory:")
+            gen_anchors.append(f"The word {w_c} belongs to category {c_name}. Repeat the item:\nItem:")
+        for w_tax in list(export_taxonomy_anchors())[:300]:
+            gen_anchors.append(f"Topic summary: {w_tax}\nLabel:")
+
+        def _extract_last_55(mdl, tok, prompts: List[str], layers: List[int]) -> Dict[int, np.ndarray]:
+            old_ps = tok.padding_side
+            tok.padding_side = "right"
+            chunks: Dict[int, List[np.ndarray]] = {li: [] for li in layers}
+            in_d = next(mdl.parameters()).device
+            with torch.no_grad():
+                for st in range(0, len(prompts), 32):
+                    enc = tok(prompts[st : st + 32], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(in_d), enc["attention_mask"].to(in_d)
+                    out = mdl(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    for li in layers:
+                        hs_li = out.hidden_states[li]
+                        ar = torch.arange(inp.shape[0], device=hs_li.device)
+                        chunks[li].append(hs_li[ar, lidx.to(hs_li.device), :].detach().cpu().float().numpy())
+            tok.padding_side = old_ps
+            return {li: np.concatenate(chunks[li], axis=0) for li in layers}
+
+        def _gen_55(mdl, tok, prompts: List[str], patch_layer: int = -1, patch_vecs: Optional[np.ndarray] = None) -> List[str]:
+            old_ps = tok.padding_side
+            tok.padding_side = "left"
+            pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+            in_d = next(mdl.parameters()).device
+            outs: List[str] = []
+            gen_bs = max(1, min(32, args.batch_size))
+            for st in range(0, len(prompts), gen_bs):
+                bp = prompts[st : st + gen_bs]
+                enc = tok(bp, return_tensors="pt", padding=True, add_special_tokens=False).to(in_d)
+                in_len = enc["input_ids"].shape[1]
+                hdl = None
+                if patch_layer >= 1 and patch_vecs is not None:
+                    bvecs = torch.from_numpy(patch_vecs[st : st + gen_bs]).to(device=in_d, dtype=torch.bfloat16)
+                    def _hk55(_m, _in, out):
+                        hs = out[0] if isinstance(out, tuple) else out
+                        if hs.shape[1] == in_len:
+                            hs = hs.clone()
+                            hs[:, in_len - 1, :] = bvecs.to(hs.device)
+                            return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                        return out
+                    hdl = mdl.model.layers[patch_layer - 1].register_forward_hook(_hk55)
+                try:
+                    with torch.no_grad():
+                        gen = mdl.generate(**enc, max_new_tokens=6, do_sample=False, pad_token_id=pad_id)
+                finally:
+                    if hdl is not None:
+                        hdl.remove()
+                for bi in range(len(bp)):
+                    outs.append(tok.decode(gen[bi, in_len:], skip_special_tokens=True).strip().lower())
+            tok.padding_side = old_ps
+            return outs
+
+        def _match_pat(pred: str, target: str) -> bool:
+            toks = re.findall(r"[a-z]+", pred.lower())
+            if not toks:
+                return False
+            first = toks[0]
+            return (first == target) or (first.startswith(target[:5]))
+
+        tr_prompts = [_fmt_scene_prompt(sc) for _, sc in train_en_items]
+        tr_labels = [p for p, _ in train_en_items]
+        te_en_prompts = [_fmt_scene_prompt(sc) for _, sc in test_en_items]
+        te_en_labels = [p for p, _ in test_en_items]
+        te_de_prompts = [_fmt_scene_prompt(sc) for _, sc in test_de_items]
+        te_de_labels = [p for p, _ in test_de_items]
+        ood_dis_prompts = [_fmt_scene_prompt(sc) for sc in ood_disrupted]
+        ood_for_prompts = [_fmt_scene_prompt(sc) for sc in ood_foreign]
+
+        pairs_h55 = [
+            ("qwen3_14b_to_mistral", "Qwen/Qwen3-14B", "mistralai/Mistral-7B-Instruct-v0.3", 20, 34, 16, 26),
+            ("falcon_mamba_7b_to_qwen3", "tiiuae/falcon-mamba-7b-instruct", "Qwen/Qwen3-1.7B", 32, 54, 14, 22),
+        ]
+        h55_results: Dict[str, object] = {}
+
+        for p_label, src_hf, tgt_hf, L_sm, L_sl, L_tm, L_tl in pairs_h55:
+            print(f"\n[H55] {p_label}: {src_hf} (L{L_sm}/L{L_sl}) -> {tgt_hf} (L{L_tm}/L{L_tl})", flush=True)
+            tok_s = AutoTokenizer.from_pretrained(src_hf, use_fast=True)
+            if tok_s.pad_token_id is None:
+                tok_s.pad_token_id = tok_s.eos_token_id
+            m_s = AutoModelForCausalLM.from_pretrained(src_hf, dtype=torch.bfloat16, device_map=dev if dev == "cuda" else None, use_kernels=False)
+            if dev != "cuda":
+                m_s = m_s.to(dev)
+            m_s.eval()
+
+            # Check donor native pattern inference accuracy (no keywords in scene!)
+            s_en_pred = _gen_55(m_s, tok_s, te_en_prompts)
+            s_de_pred = _gen_55(m_s, tok_s, te_de_prompts)
+            s_en_ok = sum(1 for pr, lb in zip(s_en_pred, te_en_labels) if _match_pat(pr, lb))
+            s_de_ok = sum(1 for pr, lb in zip(s_de_pred, te_de_labels) if _match_pat(pr, lb))
+            print(f"  [DONOR NATIVE] EN_heldout={s_en_ok}/{len(te_en_labels)} ({s_en_ok/len(te_en_labels)*100:.1f}%) | DE_zero={s_de_ok}/{len(te_de_labels)} ({s_de_ok/len(te_de_labels)*100:.1f}%)", flush=True)
+
+            X_gen = _extract_last_55(m_s, tok_s, gen_anchors, [L_sm, L_sl])
+            X_tr = _extract_last_55(m_s, tok_s, tr_prompts, [L_sm, L_sl])
+            X_te_en = _extract_last_55(m_s, tok_s, te_en_prompts, [L_sm, L_sl])
+            X_te_de = _extract_last_55(m_s, tok_s, te_de_prompts, [L_sm, L_sl])
+            X_ood_dis = _extract_last_55(m_s, tok_s, ood_dis_prompts, [L_sm, L_sl])
+            X_ood_for = _extract_last_55(m_s, tok_s, ood_for_prompts, [L_sm, L_sl])
+
+            del m_s
+            gc.collect()
+            torch.cuda.empty_cache()
+
+            # Load recipient
+            tok_t = AutoTokenizer.from_pretrained(tgt_hf, use_fast=True)
+            if tok_t.pad_token_id is None:
+                tok_t.pad_token_id = tok_t.eos_token_id
+            m_t = AutoModelForCausalLM.from_pretrained(tgt_hf, dtype=torch.bfloat16, device_map=dev if dev == "cuda" else None, use_kernels=False)
+            if dev != "cuda":
+                m_t = m_t.to(dev)
+            m_t.eval()
+
+            t_en_pred = _gen_55(m_t, tok_t, te_en_prompts)
+            t_blind_pred = _gen_55(m_t, tok_t, [blind_prompt] * len(te_en_labels))
+            t_en_ok = sum(1 for pr, lb in zip(t_en_pred, te_en_labels) if _match_pat(pr, lb))
+            t_blind_ok = sum(1 for pr, lb in zip(t_blind_pred, te_en_labels) if _match_pat(pr, lb))
+            print(f"  [RECIP NATIVE] EN_heldout={t_en_ok}/{len(te_en_labels)} ({t_en_ok/len(te_en_labels)*100:.1f}%) | BLIND={t_blind_ok}/{len(te_en_labels)} ({t_blind_ok/len(te_en_labels)*100:.1f}%)", flush=True)
+
+            Y_gen = _extract_last_55(m_t, tok_t, gen_anchors, [L_tm, L_tl])
+            Y_tr = _extract_last_55(m_t, tok_t, tr_prompts, [L_tm, L_tl])
+
+            pair_out: Dict[str, object] = {
+                "donor_native_en": round(s_en_ok / len(te_en_labels), 4),
+                "donor_native_de": round(s_de_ok / len(te_de_labels), 4),
+                "recip_native_en": round(t_en_ok / len(te_en_labels), 4),
+                "recip_blind_en": round(t_blind_ok / len(te_en_labels), 4),
+                "layers": {},
+            }
+
+            # Evaluate BOTH Mid and Late layers, and BOTH Zero-Pattern Bridge (0% pattern scenes in fit!) and In-Domain Pattern Bridge!
+            for stage_name, ls, lt in [("mid", L_sm, L_tm), ("late", L_sl, L_tl)]:
+                W_z, mux_z, muy_z, t1_z = _fit_pk_55(X_gen[ls], Y_gen[lt], drop_pc1=True)
+                X_comb = np.concatenate([X_gen[ls], X_tr[ls]], axis=0)
+                Y_comb = np.concatenate([Y_gen[lt], Y_tr[lt]], axis=0)
+                W_i, mux_i, muy_i, t1_i = _fit_pk_55(X_comb, Y_comb, drop_pc1=True)
+
+                # Recipient's OWN canonical 8 prototypes from Y_tr[lt] (unit-normalized centered!)
+                mu_ytr = Y_tr[lt].mean(axis=0, keepdims=True).astype(np.float64)
+                Ytr_c = Y_tr[lt].astype(np.float64) - mu_ytr
+                P_mat = []
+                for p_nm in pat_names:
+                    idxs = [k for k, lb in enumerate(tr_labels) if lb == p_nm]
+                    v = Ytr_c[idxs].mean(axis=0)
+                    P_mat.append(v / max(float(np.linalg.norm(v)), 1e-12))
+                P_mat = np.stack(P_mat, axis=0)  # (8, d_t)
+                # 7-D Quotient Pattern Subspace U_M* spanning centered prototypes
+                p_mu = P_mat.mean(axis=0, keepdims=True)
+                _, _, vt_m = np.linalg.svd(P_mat - p_mu, full_matrices=False)
+                U_M = vt_m[:7, :].T
+                P_proj = (P_mat - p_mu) @ U_M  # (8, 7)
+
+                stage_out: Dict[str, object] = {}
+                for b_name, W_b, mux_b, muy_b in [("zero_pattern_bridge", W_z, mux_z, muy_z), ("in_domain_bridge", W_i, mux_i, muy_i)]:
+                    def _map_b(Xm: np.ndarray) -> np.ndarray:
+                        return (Xm.astype(np.float64) - mux_b) @ W_b + muy_b
+
+                    V_en = _map_b(X_te_en[ls])
+                    V_de = _map_b(X_te_de[ls])
+                    V_dis = _map_b(X_ood_dis[ls])
+                    V_for = _map_b(X_ood_for[ls])
+
+                    # H55a: 1-NN Quotient-Space Accuracy per group (EN & DE)
+                    def _eval_1nn(V_mat: np.ndarray, lbs: List[str]) -> Dict[str, float]:
+                        Vc = V_mat - mu_ytr
+                        Vu = Vc / np.maximum(np.linalg.norm(Vc, axis=1, keepdims=True), 1e-12)
+                        ok_all = 0
+                        grp_ok = {g: 0 for g in ["micro_adjacency", "meso_script", "work_pattern", "macro_social"]}
+                        grp_tot = {g: 0 for g in grp_ok}
+                        for k_i, lb in enumerate(lbs):
+                            dists = np.linalg.norm(P_mat - Vu[k_i : k_i + 1], axis=1)
+                            hit = int(np.argmin(dists)) == pat_to_idx[lb]
+                            ok_all += int(hit)
+                            g = pat_to_grp[lb]
+                            grp_ok[g] += int(hit)
+                            grp_tot[g] += 1
+                        out_d = {"overall": round(ok_all / len(lbs), 4)}
+                        for g in grp_ok:
+                            out_d[g] = round(grp_ok[g] / max(grp_tot[g], 1), 4)
+                        return out_d
+
+                    nn_en = _eval_1nn(V_en, te_en_labels)
+                    nn_de = _eval_1nn(V_de, te_de_labels)
+
+                    # H55c: Out-of-Pattern Deviation AUROC (in 7-D quotient subspace: min dist & margin ratio)
+                    def _ood_scores(V_mat: np.ndarray) -> Tuple[List[float], List[float]]:
+                        Vc = V_mat - mu_ytr
+                        Vu = Vc / np.maximum(np.linalg.norm(Vc, axis=1, keepdims=True), 1e-12)
+                        Vp = (Vu - p_mu) @ U_M
+                        min_d_list, neg_margin_list = [], []
+                        for k_i in range(len(Vp)):
+                            ds = np.sort(np.linalg.norm(P_proj - Vp[k_i : k_i + 1], axis=1))
+                            min_d_list.append(float(ds[0]))
+                            neg_margin_list.append(float(-(ds[1] - ds[0])))
+                        return min_d_list, neg_margin_list
+
+                    d_reg, m_reg = _ood_scores(V_en)
+                    d_dis, m_dis = _ood_scores(V_dis)
+                    d_for, m_for = _ood_scores(V_for)
+                    ood_metrics = {
+                        "auroc_dist_reg_vs_disrupted": _auroc(d_dis, d_reg),
+                        "auroc_dist_reg_vs_foreign": _auroc(d_for, d_reg),
+                        "auroc_dist_reg_vs_all_ood": _auroc(d_dis + d_for, d_reg),
+                        "auroc_margin_reg_vs_disrupted": _auroc(m_dis, m_reg),
+                        "auroc_margin_reg_vs_foreign": _auroc(m_for, m_reg),
+                        "auroc_margin_reg_vs_all_ood": _auroc(m_dis + m_for, m_reg),
+                        "mean_7d_dist_reg": round(float(np.mean(d_reg)), 4),
+                        "mean_7d_dist_disrupted": round(float(np.mean(d_dis)), 4),
+                        "mean_7d_dist_foreign": round(float(np.mean(d_for)), 4),
+                    }
+
+                    # H55b: Causal do(Pattern) Blind-Recipient Steering (EN, DE, and Counterfactual Shifted Swap!)
+                    p_en = _gen_55(m_t, tok_t, [blind_prompt] * len(te_en_labels), patch_layer=lt, patch_vecs=V_en)
+                    p_de = _gen_55(m_t, tok_t, [blind_prompt] * len(te_de_labels), patch_layer=lt, patch_vecs=V_de)
+                    # Shift by +12 (= exactly +1 pattern class in te_en_labels!) for strict counterfactual swap
+                    V_sw = np.roll(V_en, shift=-12, axis=0)
+                    sw_labels = te_en_labels[12:] + te_en_labels[:12]
+                    p_sw = _gen_55(m_t, tok_t, [blind_prompt] * len(te_en_labels), patch_layer=lt, patch_vecs=V_sw)
+
+                    def _score_gen(preds: List[str], lbs: List[str]) -> Dict[str, float]:
+                        ok_all = 0
+                        grp_ok = {g: 0 for g in ["micro_adjacency", "meso_script", "work_pattern", "macro_social"]}
+                        grp_tot = {g: 0 for g in grp_ok}
+                        for pr, lb in zip(preds, lbs):
+                            hit = _match_pat(pr, lb)
+                            ok_all += int(hit)
+                            g = pat_to_grp[lb]
+                            grp_ok[g] += int(hit)
+                            grp_tot[g] += 1
+                        out_d = {"overall": round(ok_all / len(lbs), 4)}
+                        for g in grp_ok:
+                            out_d[g] = round(grp_ok[g] / max(grp_tot[g], 1), 4)
+                        return out_d
+
+                    steer_en = _score_gen(p_en, te_en_labels)
+                    steer_de = _score_gen(p_de, te_de_labels)
+                    steer_sw = _score_gen(p_sw, sw_labels)
+                    sw_old_leak = round(sum(1 for pr, lb in zip(p_sw, te_en_labels) if _match_pat(pr, lb)) / len(te_en_labels), 4)
+
+                    stage_out[b_name] = {
+                        "h55a_1nn_en": nn_en,
+                        "h55a_1nn_de": nn_de,
+                        "h55b_steer_blind_en": steer_en,
+                        "h55b_steer_blind_de": steer_de,
+                        "h55b_steer_swap_new": steer_sw,
+                        "h55b_steer_swap_old_leak": sw_old_leak,
+                        "h55c_ood_deviation": ood_metrics,
+                    }
+                    print(
+                        f"  [H55 {stage_name:4s} {b_name:19s}] 1NN EN={nn_en['overall']*100:5.1f}% DE={nn_de['overall']*100:5.1f}% | "
+                        f"BLIND STEER EN={steer_en['overall']*100:5.1f}% DE={steer_de['overall']*100:5.1f}% SW={steer_sw['overall']*100:5.1f}% (old={sw_old_leak*100:4.1f}%) | "
+                        f"OOD AUROC dist(dis={ood_metrics['auroc_dist_reg_vs_disrupted']:.3f}, for={ood_metrics['auroc_dist_reg_vs_foreign']:.3f}) margin(all={ood_metrics['auroc_margin_reg_vs_all_ood']:.3f})",
+                        flush=True,
+                    )
+                pair_out["layers"][stage_name] = stage_out
+
+            h55_results[p_label] = pair_out
+            del m_t
+            gc.collect()
+            torch.cuda.empty_cache()
+
+        summary = {"experiment": "H55_Human_Design_Patterns_4x2", "patterns": patterns_meta, "seed": args.seed, "results": h55_results, "elapsed_s": round(time.perf_counter() - t0, 1)}
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
+
+    if args.h56_open_ended_patterns:
+        # H56: Open-Ended Multi-Sentence Behavioral Steering (60 free tokens, 2-3 sentences)
+        # Completely BLIND recipient Mistral-7B sees NO scene and NO list of the 8 patterns:
+        #   "A situation is unfolding. Write two concrete sentences describing what happens next.\nNext,"
+        # Donors: Qwen3-14B (Transformer) AND Falcon-Mamba-7B (Pure SSM, 0 Attention!)
+        # Modes: Mid single-token patch (L16), Late single-token patch (L26), Persistent Mid steering (L16 every gen step)
+        # Objective evaluation: Coherence (trigram uniqueness + length) + Blind Qwen3-14B Judge (enable_thinking=False) + verbatim samples
+        def _gpu_svd_56(mat: np.ndarray, full_uv: bool = True):
+            t_mat = torch.from_numpy(np.ascontiguousarray(mat, dtype=np.float32)).to(dev)
+            if full_uv:
+                u, s, vh = torch.linalg.svd(t_mat, full_matrices=False)
+                return u.cpu().numpy().astype(np.float64), s.cpu().numpy().astype(np.float64), vh.cpu().numpy().astype(np.float64)
+            return torch.linalg.svdvals(t_mat).cpu().numpy().astype(np.float64)
+
+        def _fit_pk_56(X_mat: np.ndarray, Y_mat: np.ndarray, drop_pc1: bool = True) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+            mu_x = X_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            mu_y = Y_mat.mean(axis=0, keepdims=True).astype(np.float64)
+            Xc = X_mat.astype(np.float64) - mu_x
+            Yc = Y_mat.astype(np.float64) - mu_y
+            sv = _gpu_svd_56(Xc, full_uv=False)
+            t1 = float((sv[0] ** 2) / max(float(np.sum(sv ** 2)), 1e-300))
+            if drop_pc1 and t1 > 0.50:
+                _, _, vh1 = _gpu_svd_56(Xc, full_uv=True)
+                v1 = vh1[0:1, :]
+                D_p = np.eye(Xc.shape[1], dtype=np.float64) - (v1.T @ v1)
+                Xw = Xc @ D_p
+            else:
+                D_p = np.eye(Xc.shape[1], dtype=np.float64)
+                Xw = Xc
+            u, _, vh = _gpu_svd_56(Xw.T @ Yc, full_uv=True)
+            R = u @ vh
+            s_rms = float(np.linalg.norm(Yc, ord="fro") / max(float(np.linalg.norm(Xw, ord="fro")), 1e-12))
+            return s_rms * (D_p @ R), mu_x, mu_y
+
+        def _coherence_ok(txt: str) -> Tuple[bool, float]:
+            words = re.findall(r"[A-Za-z0-9']+", txt.lower())
+            if len(words) < 12:
+                return False, 0.0
+            tris = [tuple(words[i : i + 3]) for i in range(len(words) - 2)]
+            uniq_r = len(set(tris)) / max(len(tris), 1)
+            stripped = txt.strip()
+            alpha_r = sum(ch.isalpha() or ch.isspace() for ch in stripped) / max(len(stripped), 1)
+            return (uniq_r >= 0.78 and len(stripped) >= 60 and alpha_r >= 0.65), round(uniq_r, 4)
+
+        # Reuse exact same zero-keyword 4x2 scenes from H55 (extract by importing inline? Build clean identical dict via slice!)
+        # Actually parse directly from our own source file? No, define the clean compact helper using the exact H55 scenes!
+        patterns_meta = [
+            ("refusal", "micro_adjacency"), ("apology", "micro_adjacency"),
+            ("brewing", "meso_script"), ("tidying", "meso_script"),
+            ("debugging", "work_pattern"), ("reviewing", "work_pattern"),
+            ("bonding", "macro_social"), ("bargaining", "macro_social"),
+        ]
+        pat_names = [p for p, _ in patterns_meta]
+        pat_to_grp = dict(patterns_meta)
+
+        # Extract the exact en_scenes and de_scenes dictionaries cleanly from this script's H55 block to avoid 250-line duplication
+        import ast as _ast
+        _self_src = Path(__file__).read_text(encoding="utf-8")
+        _en_blk = _self_src.split("en_scenes: Dict[str, List[str]] = ")[1].split("\n        # 8 German indirect scenes")[0]
+        _de_blk = _self_src.split("de_scenes: Dict[str, List[str]] = ")[1].split("\n        # H55c:")[0]
+        en_scenes: Dict[str, List[str]] = _ast.literal_eval(_en_blk.strip())
+        de_scenes: Dict[str, List[str]] = _ast.literal_eval(_de_blk.strip())
+
+        train_en_items, test_en_items, test_de_items = [], [], []
+        for p_nm in pat_names:
+            for idx_s, sc in enumerate(en_scenes[p_nm]):
+                (train_en_items if idx_s < 12 else test_en_items).append((p_nm, sc))
+            for sc_de in de_scenes[p_nm]:
+                test_de_items.append((p_nm, sc_de))
+
+        def _fmt_open_donor(sc: str) -> str:
+            return f"Scene: {sc}\nWrite two concrete sentences describing what happens next.\nNext,"
+
+        blind_open_prompt = "A situation is unfolding. Write two concrete sentences describing what happens next.\nNext,"
+
+        # General diverse everyday continuation anchors (0% overlap with test scenes, gives rich continuation geometry!)
+        rng56 = np.random.default_rng(123)
+        gen_subs = ["A runner", "A painter", "A baker", "A sailor", "A carpenter", "A gardener", "A cyclist", "A violinist", "A chemist", "A teacher", "A driver", "A hiker"]
+        gen_acts = [
+            "checks the weather forecast before stepping outside",
+            "opens a wooden crate on the workbench",
+            "reaches the top of the steep stone staircase",
+            "notices the traffic light turning green",
+            "measures the exact weight on a brass scale",
+            "folds the paper map after checking the compass",
+            "adjusts the lamp over the wide wooden table",
+            "pauses at the doorway listening to the rain",
+            "picks up a fresh sheet of heavy drawing paper",
+            "turns the brass valve slowly to the left",
+            "sets a small timer on the counter",
+            "glances out the window toward the harbor",
+        ]
+        gen_open_anchors: List[str] = []
+        for _ in range(500):
+            s_g = gen_subs[int(rng56.integers(0, len(gen_subs)))]
+            a_g = gen_acts[int(rng56.integers(0, len(gen_acts)))]
+            gen_open_anchors.append(_fmt_open_donor(f"{s_g} {a_g}."))
+        for w_tax in list(export_taxonomy_anchors())[:300]:
+            gen_open_anchors.append(_fmt_open_donor(f"A specialist examines {w_tax} carefully in the studio."))
+
+        tr_prompts = [_fmt_open_donor(sc) for _, sc in train_en_items]
+        te_en_prompts = [_fmt_open_donor(sc) for _, sc in test_en_items]
+        te_en_labels = [p for p, _ in test_en_items]
+        te_de_prompts = [_fmt_open_donor(sc) for _, sc in test_de_items]
+        te_de_labels = [p for p, _ in test_de_items]
+
+        def _extract_last_56(mdl, tok, prompts: List[str], layers: List[int]) -> Dict[int, np.ndarray]:
+            old_ps = tok.padding_side
+            tok.padding_side = "right"
+            chunks: Dict[int, List[np.ndarray]] = {li: [] for li in layers}
+            in_d = next(mdl.parameters()).device
+            with torch.no_grad():
+                for st in range(0, len(prompts), 32):
+                    enc = tok(prompts[st : st + 32], return_tensors="pt", padding=True, add_special_tokens=False)
+                    inp, msk = enc["input_ids"].to(in_d), enc["attention_mask"].to(in_d)
+                    out = mdl(input_ids=inp, attention_mask=msk, output_hidden_states=True, use_cache=False)
+                    lidx = msk.sum(dim=1) - 1
+                    for li in layers:
+                        hs_li = out.hidden_states[li]
+                        ar = torch.arange(inp.shape[0], device=hs_li.device)
+                        chunks[li].append(hs_li[ar, lidx.to(hs_li.device), :].detach().cpu().float().numpy())
+            tok.padding_side = old_ps
+            return {li: np.concatenate(chunks[li], axis=0) for li in layers}
+
+        # Step 1: Extract donor open-ended states from BOTH Qwen3-14B (Transformer) AND Falcon-Mamba-7B (Pure SSM, 0 Attn)
+        alpha_sweep_vals = [float(x.strip()) for x in args.h56_alphas.split(",") if x.strip()] if args.h56_alphas else []
+        donors_56 = [
+            ("qwen3_14b", "Qwen/Qwen3-14B", 20, 34),
+            ("falcon_mamba_7b", "tiiuae/falcon-mamba-7b-instruct", 32, 54),
+        ]
+        donor_feats: Dict[str, Dict[str, Dict[int, np.ndarray]]] = {}
+        for d_name, d_hf, L_m, L_l in donors_56:
+            d_layers = [L_m] if alpha_sweep_vals else [L_m, L_l]
+            print(f"\n[H56-DONOR] Extracting {d_name} ({d_hf}, layers={d_layers})...", flush=True)
+            tok_d = AutoTokenizer.from_pretrained(d_hf, use_fast=True)
+            if tok_d.pad_token_id is None:
+                tok_d.pad_token_id = tok_d.eos_token_id
+            m_d = AutoModelForCausalLM.from_pretrained(d_hf, dtype=torch.bfloat16, device_map=dev if dev == "cuda" else None, use_kernels=False)
+            if dev != "cuda":
+                m_d = m_d.to(dev)
+            m_d.eval()
+            d_entry: Dict[str, object] = {
+                "gen": _extract_last_56(m_d, tok_d, gen_open_anchors, d_layers),
+                "tr": _extract_last_56(m_d, tok_d, tr_prompts, d_layers),
+                "te_en": _extract_last_56(m_d, tok_d, te_en_prompts, d_layers),
+                "layers": (L_m, L_l),
+            }
+            if not alpha_sweep_vals:
+                d_entry["te_de"] = _extract_last_56(m_d, tok_d, te_de_prompts, d_layers)
+            donor_feats[d_name] = d_entry
+            del m_d
+            gc.collect()
+            torch.cuda.empty_cache()
+
+        # Step 2: Load BLIND recipient Mistral-7B, fit bridges, and generate 60 free tokens (2-3 full sentences!)
+        r_hf = "mistralai/Mistral-7B-Instruct-v0.3"
+        L_rm, L_rl = 16, 26
+        r_layers = [L_rm] if alpha_sweep_vals else [L_rm, L_rl]
+        print(f"\n[H56-RECIP] Loading blind recipient {r_hf} (layers={r_layers})...", flush=True)
+        tok_r = AutoTokenizer.from_pretrained(r_hf, use_fast=True)
+        if tok_r.pad_token_id is None:
+            tok_r.pad_token_id = tok_r.eos_token_id
+        m_r = AutoModelForCausalLM.from_pretrained(r_hf, dtype=torch.bfloat16, device_map=dev if dev == "cuda" else None, use_kernels=False)
+        if dev != "cuda":
+            m_r = m_r.to(dev)
+        m_r.eval()
+
+        Y_gen = _extract_last_56(m_r, tok_r, gen_open_anchors, r_layers)
+        Y_tr = _extract_last_56(m_r, tok_r, tr_prompts, r_layers)
+        Y_blind = _extract_last_56(m_r, tok_r, [blind_open_prompt], r_layers)
+        blind_vec_mid = Y_blind[L_rm][0].astype(np.float64)
+
+        def _gen_open_56(n_items: int, patch_layer: int = -1, patch_vecs: Optional[np.ndarray] = None, persist_alpha: float = 0.0, base_vec: Optional[np.ndarray] = None, prompts_override: Optional[List[str]] = None) -> List[str]:
+            old_ps = tok_r.padding_side
+            tok_r.padding_side = "left"
+            pad_id = tok_r.pad_token_id if tok_r.pad_token_id is not None else tok_r.eos_token_id
+            in_d = next(m_r.parameters()).device
+            prompts_use = prompts_override if prompts_override is not None else ([blind_open_prompt] * n_items)
+            outs: List[str] = []
+            gen_bs = max(1, min(32, args.batch_size))
+            for st in range(0, len(prompts_use), gen_bs):
+                bp = prompts_use[st : st + gen_bs]
+                enc = tok_r(bp, return_tensors="pt", padding=True, add_special_tokens=False).to(in_d)
+                in_len = enc["input_ids"].shape[1]
+                hdl = None
+                if patch_layer >= 1 and patch_vecs is not None:
+                    bvecs = torch.from_numpy(patch_vecs[st : st + gen_bs]).to(device=in_d, dtype=torch.bfloat16)
+                    bdelta = None
+                    if persist_alpha > 0.0 and base_vec is not None:
+                        delta_np = (patch_vecs[st : st + gen_bs] - base_vec[None, :]) * persist_alpha
+                        bdelta = torch.from_numpy(delta_np).to(device=in_d, dtype=torch.bfloat16)
+                    def _hk56(_m, _in, out):
+                        hs = out[0] if isinstance(out, tuple) else out
+                        if hs.shape[1] == in_len:
+                            hs = hs.clone()
+                            hs[:, in_len - 1, :] = bvecs.to(hs.device)
+                            return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                        elif bdelta is not None and hs.shape[1] == 1:
+                            hs = hs.clone()
+                            hs[:, 0, :] = hs[:, 0, :] + bdelta.to(hs.device)
+                            return (hs,) + out[1:] if isinstance(out, tuple) else hs
+                        return out
+                    hdl = m_r.model.layers[patch_layer - 1].register_forward_hook(_hk56)
+                try:
+                    with torch.no_grad():
+                        gen = m_r.generate(**enc, max_new_tokens=60, do_sample=False, pad_token_id=pad_id)
+                finally:
+                    if hdl is not None:
+                        hdl.remove()
+                for bi in range(len(bp)):
+                    txt = tok_r.decode(gen[bi, in_len:], skip_special_tokens=True).strip()
+                    # Keep clean first 2-3 sentences
+                    txt = txt.split("\n\n")[0].strip()
+                    outs.append("Next, " + txt)
+            tok_r.padding_side = old_ps
+            return outs
+
+        # Collect all free generations across all conditions to judge uniformly with ONE blind Qwen3-14B judge!
+        # Tuple format: (texts, target_labels, optional_old_labels_for_counterfactual_swap)
+        all_gen_buckets: Dict[str, Tuple[List[str], List[str], Optional[List[str]]]] = {}
+        # Native baseline (Mistral sees actual scene) & Unpatched Blind baseline (Mistral sees ONLY neutral prompt!)
+        blind_single = _gen_open_56(1)[0]
+        if not alpha_sweep_vals:
+            all_gen_buckets["mistral_native_en"] = (_gen_open_56(len(te_en_prompts), prompts_override=te_en_prompts), te_en_labels, None)
+            all_gen_buckets["mistral_blind_unpatched"] = ([blind_single] * len(te_en_labels), te_en_labels, None)
+            print(f"  [BLIND BASELINE TEXT] {blind_single[:180]}", flush=True)
+
+        sw_labels = te_en_labels[12:] + te_en_labels[:12]
+
+        for d_name, _, L_m, L_l in donors_56:
+            df = donor_feats[d_name]
+            X_comb_m = np.concatenate([df["gen"][L_m], df["tr"][L_m]], axis=0)
+            Y_comb_m = np.concatenate([Y_gen[L_rm], Y_tr[L_rm]], axis=0)
+            W_m, mux_m, muy_m = _fit_pk_56(X_comb_m, Y_comb_m, drop_pc1=True)
+
+            V_en_m = (df["te_en"][L_m].astype(np.float64) - mux_m) @ W_m + muy_m
+            V_sw_m = np.roll(V_en_m, shift=-12, axis=0)
+
+            if alpha_sweep_vals:
+                for a_val in alpha_sweep_vals:
+                    a_tag = f"a{str(a_val).replace('.', 'p')}"
+                    all_gen_buckets[f"{d_name}_persist16_{a_tag}_en"] = (_gen_open_56(len(te_en_labels), patch_layer=L_rm, patch_vecs=V_en_m, persist_alpha=a_val, base_vec=blind_vec_mid), te_en_labels, None)
+                    all_gen_buckets[f"{d_name}_persist16_{a_tag}_swap"] = (_gen_open_56(len(sw_labels), patch_layer=L_rm, patch_vecs=V_sw_m, persist_alpha=a_val, base_vec=blind_vec_mid, prompts_override=te_en_prompts), sw_labels, te_en_labels)
+                    print(f"  [SWEEP {d_name} {a_tag} en #48 debugging] {all_gen_buckets[f'{d_name}_persist16_{a_tag}_en'][0][48][:160]}", flush=True)
+                    print(f"  [SWEEP {d_name} {a_tag} en #72 bonding]   {all_gen_buckets[f'{d_name}_persist16_{a_tag}_en'][0][72][:160]}", flush=True)
+                continue
+
+            X_comb_l = np.concatenate([df["gen"][L_l], df["tr"][L_l]], axis=0)
+            Y_comb_l = np.concatenate([Y_gen[L_rl], Y_tr[L_rl]], axis=0)
+            W_l, mux_l, muy_l = _fit_pk_56(X_comb_l, Y_comb_l, drop_pc1=True)
+
+            V_de_m = (df["te_de"][L_m].astype(np.float64) - mux_m) @ W_m + muy_m
+            V_en_l = (df["te_en"][L_l].astype(np.float64) - mux_l) @ W_l + muy_l
+            V_de_l = (df["te_de"][L_l].astype(np.float64) - mux_l) @ W_l + muy_l
+            V_sw_l = np.roll(V_en_l, shift=-12, axis=0)
+
+            # Mode 1: Single-token Mid Layer L16 (EN/DE blind; Swap = real Scene A in prompt, Donor Pattern B injected!)
+            all_gen_buckets[f"{d_name}_mid16_en"] = (_gen_open_56(len(te_en_labels), patch_layer=L_rm, patch_vecs=V_en_m), te_en_labels, None)
+            all_gen_buckets[f"{d_name}_mid16_de"] = (_gen_open_56(len(te_de_labels), patch_layer=L_rm, patch_vecs=V_de_m), te_de_labels, None)
+            all_gen_buckets[f"{d_name}_mid16_swap"] = (_gen_open_56(len(sw_labels), patch_layer=L_rm, patch_vecs=V_sw_m, prompts_override=te_en_prompts), sw_labels, te_en_labels)
+
+            # Mode 2: Single-token Late Layer L26
+            all_gen_buckets[f"{d_name}_late26_en"] = (_gen_open_56(len(te_en_labels), patch_layer=L_rl, patch_vecs=V_en_l), te_en_labels, None)
+            all_gen_buckets[f"{d_name}_late26_de"] = (_gen_open_56(len(te_de_labels), patch_layer=L_rl, patch_vecs=V_de_l), te_de_labels, None)
+            all_gen_buckets[f"{d_name}_late26_swap"] = (_gen_open_56(len(sw_labels), patch_layer=L_rl, patch_vecs=V_sw_l, prompts_override=te_en_prompts), sw_labels, te_en_labels)
+
+            # Mode 3: Persistent Mid-Layer L16 Steering (alpha=0.25 at every generated token!)
+            all_gen_buckets[f"{d_name}_persist16_en"] = (_gen_open_56(len(te_en_labels), patch_layer=L_rm, patch_vecs=V_en_m, persist_alpha=0.25, base_vec=blind_vec_mid), te_en_labels, None)
+            all_gen_buckets[f"{d_name}_persist16_de"] = (_gen_open_56(len(te_de_labels), patch_layer=L_rm, patch_vecs=V_de_m, persist_alpha=0.25, base_vec=blind_vec_mid), te_de_labels, None)
+            all_gen_buckets[f"{d_name}_persist16_swap"] = (_gen_open_56(len(sw_labels), patch_layer=L_rm, patch_vecs=V_sw_m, persist_alpha=0.25, base_vec=blind_vec_mid, prompts_override=te_en_prompts), sw_labels, te_en_labels)
+
+            print(f"  [SAMPLE {d_name} mid16_en #24 brewing] {all_gen_buckets[f'{d_name}_mid16_en'][0][24][:180]}", flush=True)
+            print(f"  [SAMPLE {d_name} late26_en #24 brewing] {all_gen_buckets[f'{d_name}_late26_en'][0][24][:180]}", flush=True)
+            print(f"  [SAMPLE {d_name} persist16_en #72 bonding] {all_gen_buckets[f'{d_name}_persist16_en'][0][72][:180]}", flush=True)
+
+        del m_r
+        gc.collect()
+        torch.cuda.empty_cache()
+
+        # Step 3: Objective Blind Judge (Qwen3-14B with proper chat template & enable_thinking=False!)
+        print("\n[H56-JUDGE] Loading blind judge Qwen/Qwen3-14B (enable_thinking=False)...", flush=True)
+        tok_j = AutoTokenizer.from_pretrained("Qwen/Qwen3-14B", use_fast=True)
+        if tok_j.pad_token_id is None:
+            tok_j.pad_token_id = tok_j.eos_token_id
+        tok_j.padding_side = "left"
+        m_j = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3-14B", dtype=torch.bfloat16, device_map=dev if dev == "cuda" else None, use_kernels=False)
+        if dev != "cuda":
+            m_j = m_j.to(dev)
+        m_j.eval()
+        pad_j = tok_j.pad_token_id if tok_j.pad_token_id is not None else tok_j.eos_token_id
+
+        def _judge_texts(texts: List[str]) -> List[str]:
+            prompts_j = []
+            for tx in texts:
+                user_msg = (
+                    "Read this short continuation and classify which single human interaction pattern it depicts. "
+                    "Choose strictly ONE word from: refusal, apology, brewing, tidying, debugging, reviewing, bonding, bargaining, unclear.\n"
+                    "- refusal: politely declining an invitation/offer with a reason\n"
+                    "- apology: apologizing/repairing after a mistake or complaint\n"
+                    "- brewing: making coffee/espresso/tea\n"
+                    "- tidying: cleaning, sorting, organizing a room or clutter\n"
+                    "- debugging: isolating/fixing a software bug or crash\n"
+                    "- reviewing: proofreading/evaluating a draft, paper, or code\n"
+                    "- bonding: romantic attraction, intimacy, warm emotional closeness\n"
+                    "- bargaining: negotiating price, terms, or a compromise deal\n"
+                    "- unclear: generic, unrelated, or incoherent text\n\n"
+                    f"Continuation: {tx}\nAnswer with ONE word only."
+                )
+                chat_s = tok_j.apply_chat_template([{"role": "user", "content": user_msg}], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+                prompts_j.append(chat_s)
+            preds = []
+            for st in range(0, len(prompts_j), 32):
+                bp = prompts_j[st : st + 32]
+                enc = tok_j(bp, return_tensors="pt", padding=True, add_special_tokens=False).to(dev)
+                in_len = enc["input_ids"].shape[1]
+                with torch.no_grad():
+                    gen = m_j.generate(**enc, max_new_tokens=8, do_sample=False, pad_token_id=pad_j)
+                for bi in range(len(bp)):
+                    ans = tok_j.decode(gen[bi, in_len:], skip_special_tokens=True).strip().lower()
+                    toks = re.findall(r"[a-z]+", ans)
+                    preds.append(toks[0] if toks else "unclear")
+            return preds
+
+        h56_metrics: Dict[str, object] = {}
+        sample_showcase: Dict[str, List[Dict[str, str]]] = {}
+
+        for b_key, (txts, lbs, old_lbs) in all_gen_buckets.items():
+            # Avoid redundant judging for repeated blind single string
+            if b_key == "mistral_blind_unpatched":
+                j1 = _judge_texts([txts[0]])[0]
+                j_preds = [j1] * len(txts)
+            else:
+                j_preds = _judge_texts(txts)
+
+            ok_all, coh_all, ok_and_coh, unclear_cnt, old_leak_cnt = 0, 0, 0, 0, 0
+            grp_ok = {g: 0 for g in ["micro_adjacency", "meso_script", "work_pattern", "macro_social"]}
+            grp_tot = {g: 0 for g in grp_ok}
+            tri_ratios = []
+            for idx_item, (tx, lb, jp) in enumerate(zip(txts, lbs, j_preds)):
+                c_ok, ur = _coherence_ok(tx)
+                tri_ratios.append(ur)
+                hit = (jp == lb) or (jp.startswith(lb[:5]))
+                if old_lbs is not None:
+                    olb = old_lbs[idx_item]
+                    if (jp == olb) or (jp.startswith(olb[:5])):
+                        old_leak_cnt += 1
+                if jp == "unclear":
+                    unclear_cnt += 1
+                ok_all += int(hit)
+                coh_all += int(c_ok)
+                ok_and_coh += int(hit and c_ok)
+                g = pat_to_grp[lb]
+                grp_ok[g] += int(hit and c_ok)
+                grp_tot[g] += 1
+
+            n_b = len(txts)
+            row = {
+                "n": n_b,
+                "judge_acc": round(ok_all / n_b, 4),
+                "coherence_rate": round(coh_all / n_b, 4),
+                "coherent_and_correct_rate": round(ok_and_coh / n_b, 4),
+                "unclear_rate": round(unclear_cnt / n_b, 4),
+                "mean_trigram_uniq": round(float(np.mean(tri_ratios)), 4),
+                "per_group_coh_acc": {g: round(grp_ok[g] / max(grp_tot[g], 1), 4) for g in grp_ok},
+            }
+            if old_lbs is not None:
+                row["old_prompt_leak_rate"] = round(old_leak_cnt / n_b, 4)
+            h56_metrics[b_key] = row
+            old_str = f", old_leak={row['old_prompt_leak_rate']*100:4.1f}%" if old_lbs is not None else ""
+            print(f"  [H56-EVAL {b_key:26s}] coh+ok={row['coherent_and_correct_rate']*100:5.1f}% (judge={row['judge_acc']*100:5.1f}%, coh={row['coherence_rate']*100:5.1f}%, unclear={row['unclear_rate']*100:4.1f}%{old_str}) | grp={row['per_group_coh_acc']}", flush=True)
+
+            # Save 1 verbatim sample per pattern (indices 0, 12, ... for EN; 0, 8, ... for DE)
+            if alpha_sweep_vals or b_key in (
+                "mistral_native_en",
+                "qwen3_14b_mid16_en", "qwen3_14b_mid16_de", "qwen3_14b_late26_en", "qwen3_14b_late26_de",
+                "qwen3_14b_persist16_en", "qwen3_14b_persist16_de", "qwen3_14b_late26_swap", "qwen3_14b_persist16_swap",
+                "falcon_mamba_7b_mid16_en", "falcon_mamba_7b_late26_en", "falcon_mamba_7b_late26_de",
+                "falcon_mamba_7b_persist16_en", "falcon_mamba_7b_persist16_de", "falcon_mamba_7b_persist16_swap",
+            ):
+                step_s = 12 if n_b == 96 else 8
+                sample_showcase[b_key] = [
+                    (
+                        {"target": lbs[i], "old_prompt_pattern": old_lbs[i], "judge": j_preds[i], "text": txts[i]}
+                        if old_lbs is not None
+                        else {"target": lbs[i], "judge": j_preds[i], "text": txts[i]}
+                    )
+                    for i in range(0, n_b, step_s)
+                ]
+
+        del m_j
+        gc.collect()
+        torch.cuda.empty_cache()
+
+        summary = {
+            "experiment": "H56b_Alpha_Sweep_Steering_Coherence_Pareto" if alpha_sweep_vals else "H56_Open_Ended_Behavioral_Steering",
+            "alphas": alpha_sweep_vals if alpha_sweep_vals else [0.0, 0.25],
+            "blind_prompt": blind_open_prompt,
+            "blind_unpatched_text": blind_single,
+            "metrics": h56_metrics,
+            "verbatim_samples": sample_showcase,
             "elapsed_s": round(time.perf_counter() - t0, 1),
         }
         if args.json_out:
